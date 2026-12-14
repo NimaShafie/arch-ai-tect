@@ -1,8 +1,17 @@
 # server/core/session.py
+import secrets
 from typing import Dict, Any, Optional, List
 from itsdangerous import URLSafeSerializer, BadSignature
 from fastapi import Request, Response
-from .config import AW_SECRET, SESSION_COOKIE, SESSION_COOKIE_SECURE
+from .config import (
+    AW_SECRET,
+    SESSION_COOKIE,
+    SESSION_COOKIE_SECURE,
+    TRUSTED_AUTH_ENABLED,
+    TRUSTED_EMAIL_HEADER,
+    TRUSTED_NAME_HEADER,
+    TRUSTED_AUTO_PROVISION,
+)
 from ..db import get_session
 from ..models import User
 
@@ -33,7 +42,46 @@ def set_user(resp: Response, user_id: int) -> None:
 def clear(resp: Response) -> None:
     resp.delete_cookie(SESSION_COOKIE)
 
+def _trusted_header_user(request: Request) -> Optional[User]:
+    """
+    Resolve the user from a trusted identity header injected by a reverse proxy
+    / identity-aware gateway. Enabled only when TRUSTED_AUTH_ENABLED is set, and
+    safe only when such a proxy is the sole ingress (otherwise the header can be
+    spoofed). Auto-provisions a local user on first sight when configured.
+    """
+    if not TRUSTED_AUTH_ENABLED:
+        return None
+    email = (request.headers.get(TRUSTED_EMAIL_HEADER) or "").strip().lower()
+    if not email:
+        return None
+
+    with get_session() as s:
+        user = s.query(User).filter(User.email == email).first()
+        if user:
+            return user
+        if not TRUSTED_AUTO_PROVISION:
+            return None
+        display = (
+            request.headers.get(TRUSTED_NAME_HEADER) or email.split("@", 1)[0]
+        ).strip()
+        # SSO users never sign in with a local password; store an unusable one.
+        user = User(
+            email=email,
+            password_hash="sso:" + secrets.token_urlsafe(16),
+            display_name=display,
+        )
+        s.add(user)
+        s.commit()
+        s.refresh(user)
+        return user
+
+
 def current_user(request: Request) -> Optional[User]:
+    # Trusted-header SSO takes precedence when enabled.
+    trusted = _trusted_header_user(request)
+    if trusted is not None:
+        return trusted
+
     p = _payload(request)
     uid = p.get("uid")
     if not uid:

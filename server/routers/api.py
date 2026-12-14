@@ -7,14 +7,49 @@ from ..schemas import ProjectCreate, BriefIn, DiagramChoices, GenerateRequest
 from ..services.files import ensure_project_tree, write_yaml, write_json
 from ..services.mkdocs_nav import build_nav
 from ..services.orchestrator import generate_all
-from ..db import get_session
+from ..db import get_session, DATABASE_URL
 from ..models import Project
+from ..core import config
 from ..core.session import current_user, add_guest_temp
 from ..core.projects import (
     PROJECTS_DIR, unique_slug_for_user, find_existing_slug, get_project_or_404
 )
 
 router = APIRouter()
+
+
+@router.get("/api/health", include_in_schema=False)
+def health():
+    """Cheap liveness probe for load balancers / orchestrators."""
+    return {"status": "ok"}
+
+
+@router.get("/api/capabilities", tags=["meta"])
+def capabilities():
+    """
+    Report which optional integrations are configured so operators (and the UI)
+    can see at a glance what works in this deployment. No secrets are returned.
+    """
+    return {
+        "brand_name": config.BRAND_NAME,
+        "app_env": config.APP_ENV,
+        "features": {
+            # AI drafting needs an LLM backend URL.
+            "ai_generation": bool(config.OPENWEBUI_API_URL),
+            # Diagram image links need a public PlantUML server.
+            "diagram_images": bool(config.PLANTUML_SERVER_BASE),
+            # Export pipeline is always available (repo+token supplied per push).
+            "vcs_export": True,
+            # Trusted-header SSO via an identity-aware proxy.
+            "sso_trusted_header": config.TRUSTED_AUTH_ENABLED,
+        },
+        "vcs": {
+            "default_provider": config.GIT_PROVIDER,
+            "supported_providers": ["github", "gitlab", "bitbucket"],
+            "default_host": config.GIT_HOST or None,
+        },
+        "database": "sqlite" if DATABASE_URL.startswith("sqlite") else "external",
+    }
 
 @router.post("/projects")
 def api_create(data: ProjectCreate, request: Request, response: Response):

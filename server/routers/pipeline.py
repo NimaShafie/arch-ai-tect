@@ -11,6 +11,7 @@ from sqlmodel import select
 
 from server.db import get_session
 from server.models import Setting
+from server.core import config
 from server.core.session import current_user
 from server.core.projects import get_project_or_404
 from server.core.secrets import encrypt_secret, decrypt_secret
@@ -21,14 +22,17 @@ from server.services.run_build_nav import (
     _read_without_leading_title,
     build_pipeline_diagram_markdown,
 )
-from server.services.github_push import push_files_to_github, GitHubPushError
+from server.services.vcs_push import push_files, normalise_provider, VcsPushError
 
 router = APIRouter(prefix="/api/projects", tags=["pipeline"])
 
 
 class PipelineRequest(BaseModel):
-    repo: Optional[str] = None   # "owner/repo" format
-    token: Optional[str] = None  # GitHub PAT with Contents: Write permission
+    repo: Optional[str] = None       # "owner/repo" or "group/project"
+    token: Optional[str] = None      # provider access token with write permission
+    provider: Optional[str] = None   # github | gitlab | bitbucket
+    host: Optional[str] = None        # API host for self-hosted instances
+    branch: Optional[str] = None      # target branch (defaults to repo default)
 
 
 def _build_pipeline_files(slug: str) -> dict[str, str]:
@@ -127,30 +131,43 @@ def _build_pipeline_files(slug: str) -> dict[str, str]:
     return files
 
 
-async def _do_pipeline(slug: str, req: PipelineRequest, session) -> dict:
-    """Core pipeline logic: resolve config, build files, push to GitHub."""
-    repo = req.repo
-    token = req.token
+def _stored(session, slug: str, name: str) -> Optional[str]:
+    s = session.exec(
+        select(Setting).where(Setting.key == f"project:{slug}:{name}")
+    ).first()
+    return s.value if s else None
 
-    # Fall back to stored per-project config if not provided in the request
-    if not repo or not token:
-        repo_s = session.exec(
-            select(Setting).where(Setting.key == f"project:{slug}:github_repo")
-        ).first()
-        tok_s = session.exec(
-            select(Setting).where(Setting.key == f"project:{slug}:github_token")
-        ).first()
-        if not repo:
-            repo = repo_s.value if repo_s else None
-        if not token:
-            token = decrypt_secret(tok_s.value) if tok_s else None
+
+def _persist(session, slug: str, name: str, value: str) -> None:
+    key = f"project:{slug}:{name}"
+    s = session.exec(select(Setting).where(Setting.key == key)).first()
+    if s:
+        s.value = value
+    else:
+        session.add(Setting(key=key, value=value))
+
+
+async def _do_pipeline(slug: str, req: PipelineRequest, session) -> dict:
+    """Core pipeline logic: resolve config, build files, push to the VCS."""
+    repo = req.repo or _stored(session, slug, "github_repo")
+    token = req.token
+    if not token:
+        stored_tok = _stored(session, slug, "github_token")
+        token = decrypt_secret(stored_tok) if stored_tok else None
+
+    # Provider/host/branch: request > stored > global default.
+    provider = normalise_provider(
+        req.provider or _stored(session, slug, "vcs_provider") or config.GIT_PROVIDER
+    )
+    host = req.host or _stored(session, slug, "vcs_host") or config.GIT_HOST or None
+    branch = req.branch or _stored(session, slug, "vcs_branch") or None
 
     if not repo or not token:
         raise HTTPException(
             status_code=400,
             detail=(
-                "No GitHub repository configured for this project. "
-                "Provide 'repo' (owner/repo) and 'token' in the request body."
+                "No repository configured for this project. Provide 'repo' "
+                "('owner/repo' or 'group/project') and 'token' in the request body."
             ),
         )
 
@@ -160,37 +177,37 @@ async def _do_pipeline(slug: str, req: PipelineRequest, session) -> dict:
             detail="repo must be in 'owner/repo' format (e.g. my-org/my-repo)",
         )
 
-    # Persist config so future calls can omit repo/token (token encrypted at rest)
-    for key, val in [
-        (f"project:{slug}:github_repo", repo),
-        (f"project:{slug}:github_token", encrypt_secret(token)),
-    ]:
-        s = session.exec(select(Setting).where(Setting.key == key)).first()
-        if s:
-            s.value = val
-        else:
-            session.add(Setting(key=key, value=val))
+    # Persist config so future calls can omit it (token encrypted at rest).
+    _persist(session, slug, "github_repo", repo)
+    _persist(session, slug, "github_token", encrypt_secret(token))
+    _persist(session, slug, "vcs_provider", provider)
+    if host:
+        _persist(session, slug, "vcs_host", host)
+    if branch:
+        _persist(session, slug, "vcs_branch", branch)
     session.commit()
 
     # Build all file contents in memory
     files = _build_pipeline_files(slug)
 
-    # Push to GitHub via API (no local git required)
-    owner, repo_name = repo.split("/", 1)
+    # Push via the provider API (no local git required)
     try:
-        result = push_files_to_github(
-            owner=owner,
-            repo=repo_name,
+        result = push_files(
+            provider=provider,
+            repo=repo,
             token=token,
             files=files,
             message=f"Update architecture & diagrams for project '{slug}'",
+            host=host,
+            branch=branch,
         )
-    except GitHubPushError as exc:
-        raise HTTPException(status_code=500, detail=str(exc))
+    except VcsPushError as exc:
+        raise HTTPException(status_code=502, detail=str(exc))
 
     return {
         "ok": True,
         "project": slug,
+        "provider": provider,
         "files_pushed": result["files_pushed"],
         "commit": result["commit_sha_short"],
         "commit_url": result["commit_url"],

@@ -86,3 +86,55 @@ DATABASE_URL = os.getenv("DATABASE_URL", "sqlite:///./workbench.db")
 
 # LLM model (optional override)
 DEFAULT_LLM_MODEL = os.getenv("DEFAULT_LLM_MODEL", "qwen2.5")
+
+
+# ---------------------------------------------------------------------------
+# Version-control push target (portability)
+#
+# The Workbench can push generated docs to GitHub, GitLab, or Bitbucket. The
+# provider and host used when a project has not been configured individually
+# come from here. Per-project settings (chosen in the UI) always win.
+# ---------------------------------------------------------------------------
+_VALID_VCS_PROVIDERS = ("github", "gitlab", "bitbucket")
+
+
+def _normalise_provider(raw: str) -> str:
+    p = (raw or "").strip().lower()
+    return p if p in _VALID_VCS_PROVIDERS else "github"
+
+
+# Default provider for new projects. One of: github | gitlab | bitbucket.
+GIT_PROVIDER = _normalise_provider(os.getenv("GIT_PROVIDER", "github"))
+
+# Default API host for self-hosted instances (e.g. a corporate GitLab). Empty
+# => each provider's public SaaS host (github.com / gitlab.com / bitbucket.org).
+GIT_HOST = _clean_base(os.getenv("GIT_HOST", ""))
+
+
+# ---------------------------------------------------------------------------
+# Trusted-header SSO (identity-aware proxy integration)
+#
+# When enabled, the Workbench trusts an authenticated-user header injected by a
+# reverse proxy / identity-aware gateway in front of it (oauth2-proxy, Cloudflare
+# Access, Azure AD App Proxy, etc.). This is how you wire enterprise SSO without
+# the app itself speaking OIDC/SAML. ONLY enable this when such a proxy is the
+# sole ingress path — otherwise a client could spoof the header.
+# ---------------------------------------------------------------------------
+def _env_bool(name: str, default: bool) -> bool:
+    return os.getenv(name, "true" if default else "false").strip().lower() in (
+        "1", "true", "yes", "on",
+    )
+
+
+TRUSTED_AUTH_ENABLED = _env_bool("TRUSTED_AUTH_ENABLED", False)
+
+# Header carrying the authenticated user's email. oauth2-proxy default is
+# "X-Auth-Request-Email"; Cloudflare Access uses
+# "Cf-Access-Authenticated-User-Email".
+TRUSTED_EMAIL_HEADER = os.getenv("TRUSTED_EMAIL_HEADER", "X-Auth-Request-Email").strip()
+
+# Optional header carrying a display name.
+TRUSTED_NAME_HEADER = os.getenv("TRUSTED_NAME_HEADER", "X-Auth-Request-User").strip()
+
+# Auto-create a local user record the first time a trusted identity appears.
+TRUSTED_AUTO_PROVISION = _env_bool("TRUSTED_AUTO_PROVISION", True)

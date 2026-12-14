@@ -60,13 +60,22 @@ matter for a real deployment:
       vault / secret store, not from a committed file. `.env` is for local use.
 - [ ] **TLS / ingress** — terminate HTTPS at your load balancer or reverse
       proxy. Keep `SESSION_COOKIE_SECURE=true` (the prod default).
-- [ ] **Authentication** — the app has built-in username/password auth with
-      bcrypt hashing and login rate-limiting. For SSO, front it with your
-      identity-aware proxy (the trusted-header pattern used by OpenWebUI works
-      the same way here) or an OIDC gateway.
-- [ ] **Database** — switch `DATABASE_URL` to a managed DB; back it up.
+- [ ] **Authentication** — built-in username/password auth with bcrypt hashing
+      and login rate-limiting. For enterprise SSO, set `TRUSTED_AUTH_ENABLED=true`
+      and front the app with an identity-aware proxy (oauth2-proxy, Cloudflare
+      Access, Azure AD App Proxy). The proxy injects a verified email header
+      (`TRUSTED_EMAIL_HEADER`) and the Workbench authenticates / auto-provisions
+      that user. **Only enable this when the proxy is the sole ingress** —
+      otherwise the header can be spoofed.
+- [ ] **Database** — set `DATABASE_URL` to a managed Postgres/MySQL instance for
+      multi-instance or durable deployments (e.g.
+      `postgresql+psycopg://user:pass@host/archaitect`); back it up. SQLite is the
+      zero-config default.
 - [ ] **Egress** — the only outbound calls are to your configured LLM backend,
-      PlantUML/Kroki, and `api.github.com` for repo pushes. Allow-list as needed.
+      PlantUML/Kroki, and your VCS host (`api.github.com`, `gitlab.com`, or
+      `api.bitbucket.org`, or your self-hosted `GIT_HOST`). Allow-list as needed.
+- [ ] **Health/readiness** — `GET /api/health` is a liveness probe;
+      `GET /api/capabilities` reports which integrations are configured.
 - [ ] **LLM data residency** — point `OPENWEBUI_API_URL` at an in-house model
       host so no prompt data leaves your network.
 - [ ] **Container base** — images build from a patched `python:3.13-slim`;
@@ -87,15 +96,20 @@ matter for a real deployment:
 | Integration point | How to retarget |
 | --- | --- |
 | LLM backend | `OPENWEBUI_API_URL`, `DEFAULT_LLM_MODEL` |
-| Git/GitHub export | Per-project repo + token in the UI, or `PIPELINE_EXPORT_REPO` / `PIPELINE_REPO_DIR` for a local clone |
+| VCS export | GitHub / GitLab / Bitbucket via `GIT_PROVIDER` + `GIT_HOST`, or per-project in the UI; optional local clone via `PIPELINE_EXPORT_REPO` / `PIPELINE_REPO_DIR` |
 | Diagram rendering | `PLANTUML_SERVER_BASE`, `PIPELINE_PLANTUML_BASE`, `KROKI_URL` |
 | Docs publishing | MkDocs config reads the same env vars via `!ENV` |
+| Authentication | Built-in local accounts, or trusted-header SSO (`TRUSTED_AUTH_ENABLED`) |
+| Database | `DATABASE_URL` (SQLite / Postgres / MySQL) |
 | Branding | `BRAND_NAME`, `BRAND_AUTHOR`, `SITE_NAME` |
 
 ## 7. Known limitations when adopting
 
-- GitHub is currently the only first-class push target (GitLab/Bitbucket would
-  need a new service alongside `services/github_push.py`).
-- The export pipeline assumes a git-based target repo.
-- SQLite is the default; concurrent multi-instance deployments need a real DB.
-- Built-in auth is simple by design — use an SSO proxy for enterprise identity.
+- The export pipeline targets hosted git providers (GitHub, GitLab, Bitbucket
+  Cloud) over their REST APIs. Other providers (Gerrit, Azure DevOps) would need
+  a new backend in `services/vcs_push.py`.
+- The in-memory login rate-limiter is per-process; put a WAF / shared limiter in
+  front for multi-worker hardened deployments.
+- Non-SQLite databases are supported via `DATABASE_URL`, but schema changes on
+  an established non-SQLite DB should be managed with a migration tool (Alembic);
+  the built-in auto-migration is SQLite-only.

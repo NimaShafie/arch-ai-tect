@@ -11,6 +11,8 @@ from server.models import Setting
 from server.core.session import current_user
 from server.core.projects import get_project_or_404
 from server.core.secrets import encrypt_secret, decrypt_secret
+from server.core.config import GIT_PROVIDER
+from server.services.vcs_push import normalise_provider
 
 router = APIRouter(prefix="/api/projects", tags=["github"])
 
@@ -18,22 +20,38 @@ GITHUB_API = "https://api.github.com"
 
 
 class GitHubConfigIn(BaseModel):
-    repo: str   # "owner/repo"
-    token: str  # PAT
+    repo: str                        # "owner/repo" or "group/project"
+    token: str                       # provider access token
+    provider: str | None = None      # github | gitlab | bitbucket
+    host: str | None = None           # API host for self-hosted instances
+
+
+def _get(session, slug: str, name: str):
+    return session.exec(
+        select(Setting).where(Setting.key == f"project:{slug}:{name}")
+    ).first()
+
+
+def _set(session, slug: str, name: str, value: str) -> None:
+    s = _get(session, slug, name)
+    if s:
+        s.value = value
+    else:
+        session.add(Setting(key=f"project:{slug}:{name}", value=value))
 
 
 @router.get("/{slug}/github")
 def get_github_config(slug: str, request: Request, session=Depends(get_session)):
     get_project_or_404(slug, current_user(request), request=request)
-    repo_s = session.exec(
-        select(Setting).where(Setting.key == f"project:{slug}:github_repo")
-    ).first()
-    tok_s = session.exec(
-        select(Setting).where(Setting.key == f"project:{slug}:github_token")
-    ).first()
+    repo_s = _get(session, slug, "github_repo")
+    tok_s = _get(session, slug, "github_token")
+    prov_s = _get(session, slug, "vcs_provider")
+    host_s = _get(session, slug, "vcs_host")
     return {
         "repo": repo_s.value if repo_s else None,
         "has_token": tok_s is not None,
+        "provider": prov_s.value if prov_s else GIT_PROVIDER,
+        "host": host_s.value if host_s else None,
     }
 
 
@@ -49,15 +67,11 @@ def save_github_config(
     if not config.token.strip():
         raise HTTPException(status_code=400, detail="Token cannot be empty")
 
-    for key, val in [
-        (f"project:{slug}:github_repo", config.repo.strip()),
-        (f"project:{slug}:github_token", encrypt_secret(config.token.strip())),
-    ]:
-        s = session.exec(select(Setting).where(Setting.key == key)).first()
-        if s:
-            s.value = val
-        else:
-            session.add(Setting(key=key, value=val))
+    _set(session, slug, "github_repo", config.repo.strip())
+    _set(session, slug, "github_token", encrypt_secret(config.token.strip()))
+    _set(session, slug, "vcs_provider", normalise_provider(config.provider))
+    if config.host:
+        _set(session, slug, "vcs_host", config.host.strip().rstrip("/"))
     session.commit()
     return {"ok": True}
 
