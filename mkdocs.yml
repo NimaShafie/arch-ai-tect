@@ -1,5 +1,5 @@
-site_name: ArchAiTect Workbench
-site_url: https://docs.shafie.org
+site_name: !ENV [SITE_NAME, "ArchAiTect Workbench"]
+site_url: !ENV [DOCS_BASE, "http://localhost:8000"]
 theme:
   name: material
   favicon: assets/favicon.svg
@@ -43,11 +43,11 @@ extra_javascript:
 - assets/projects.js
 extra:
   endpoints:
-    workbench: https://workbench.shafie.org/
-    openwebui: https://ai.shafie.org/
-    kroki: https://kroki.shafie.org/
-    plantuml: https://uml.shafie.org/
-    docs: https://docs.shafie.org/
+    workbench: !ENV [WORKBENCH_BASE, "http://localhost:8000/"]
+    openwebui: !ENV [OPENWEBUI_PUBLIC_URL, "http://localhost:3001/"]
+    kroki: !ENV [KROKI_URL, "http://localhost:8001/"]
+    plantuml: !ENV [PLANTUML_SERVER_BASE, "http://localhost:8080/"]
+    docs: !ENV [DOCS_BASE, "http://localhost:8000/"]
 watch:
 - docs
 - mkdocs.yml

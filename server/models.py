@@ -33,7 +33,7 @@ class Artifact(SQLModel, table=True):
     kind: str
     path: str
     sha256: str
-    created_at: datetime = Field(default_factory=datetime.utcnow)
+    created_at: datetime = Field(default_factory=datetime.now)
 
     project: Project = Relationship(back_populates="artifacts")
 

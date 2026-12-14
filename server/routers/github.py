@@ -1,13 +1,16 @@
 # server/routers/github.py
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel
 from sqlmodel import select
 import httpx
 
 from server.db import get_session
 from server.models import Setting
+from server.core.session import current_user
+from server.core.projects import get_project_or_404
+from server.core.secrets import encrypt_secret, decrypt_secret
 
 router = APIRouter(prefix="/api/projects", tags=["github"])
 
@@ -20,7 +23,8 @@ class GitHubConfigIn(BaseModel):
 
 
 @router.get("/{slug}/github")
-def get_github_config(slug: str, session=Depends(get_session)):
+def get_github_config(slug: str, request: Request, session=Depends(get_session)):
+    get_project_or_404(slug, current_user(request), request=request)
     repo_s = session.exec(
         select(Setting).where(Setting.key == f"project:{slug}:github_repo")
     ).first()
@@ -34,7 +38,10 @@ def get_github_config(slug: str, session=Depends(get_session)):
 
 
 @router.post("/{slug}/github")
-def save_github_config(slug: str, config: GitHubConfigIn, session=Depends(get_session)):
+def save_github_config(
+    slug: str, config: GitHubConfigIn, request: Request, session=Depends(get_session)
+):
+    get_project_or_404(slug, current_user(request), request=request)
     if "/" not in config.repo.strip():
         raise HTTPException(
             status_code=400, detail="Repo must be in 'owner/repo' format"
@@ -44,7 +51,7 @@ def save_github_config(slug: str, config: GitHubConfigIn, session=Depends(get_se
 
     for key, val in [
         (f"project:{slug}:github_repo", config.repo.strip()),
-        (f"project:{slug}:github_token", config.token.strip()),
+        (f"project:{slug}:github_token", encrypt_secret(config.token.strip())),
     ]:
         s = session.exec(select(Setting).where(Setting.key == key)).first()
         if s:
@@ -56,7 +63,8 @@ def save_github_config(slug: str, config: GitHubConfigIn, session=Depends(get_se
 
 
 @router.post("/{slug}/github/verify")
-def verify_github_config(slug: str, session=Depends(get_session)):
+def verify_github_config(slug: str, request: Request, session=Depends(get_session)):
+    get_project_or_404(slug, current_user(request), request=request)
     repo_s = session.exec(
         select(Setting).where(Setting.key == f"project:{slug}:github_repo")
     ).first()
@@ -77,7 +85,7 @@ def verify_github_config(slug: str, session=Depends(get_session)):
 
     owner, repo = owner_repo.split("/", 1)
     headers = {
-        "Authorization": f"Bearer {tok_s.value}",
+        "Authorization": f"Bearer {decrypt_secret(tok_s.value)}",
         "Accept": "application/vnd.github+json",
         "X-GitHub-Api-Version": "2022-11-28",
     }

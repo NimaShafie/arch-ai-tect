@@ -47,7 +47,7 @@ services:
         condition: service_completed_successfully
     environment:
       - WEBUI_AUTH=True
-      - WEBUI_URL=https://ai.shafie.org
+      - WEBUI_URL=${WEBUI_URL:-http://localhost:3001}
       - OLLAMA_BASE_URL=http://ollama:11434
       - ENABLE_MULTI_USER=true
       - DEFAULT_MODELS=qwen2.5:3b

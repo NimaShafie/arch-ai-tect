@@ -8,10 +8,11 @@ from datetime import datetime
 from pathlib import Path
 from typing import Dict, List, Tuple
 
-# Default to the real path, but allow override via PIPELINE_EXPORT_REPO
-EXPORT_REPO_PATH = Path(
-    os.getenv("PIPELINE_EXPORT_REPO", "/home/n1mz/projects/disney-ai-plus")
-).expanduser()
+# Path to the local git clone that generated docs are exported into.
+# Must be provided via PIPELINE_EXPORT_REPO so the app carries no machine- or
+# user-specific default. Empty => the export pipeline is simply not configured.
+_EXPORT_REPO_ENV = os.getenv("PIPELINE_EXPORT_REPO", "").strip()
+EXPORT_REPO_PATH = Path(_EXPORT_REPO_ENV).expanduser() if _EXPORT_REPO_ENV else None
 
 
 class PipelineError(Exception):

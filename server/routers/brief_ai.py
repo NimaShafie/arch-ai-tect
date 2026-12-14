@@ -5,8 +5,11 @@ import os
 from typing import Any, Dict, List, Optional
 
 import httpx
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
+
+from server.core.session import current_user
+from server.core.projects import get_project_or_404
 
 # Environment configuration
 AI_API_BASE = os.getenv("AI_API_BASE", "").rstrip("/")
@@ -220,7 +223,7 @@ def _extract_brief_from_response(data: Dict[str, Any]) -> Dict[str, Any]:
 
 
 @router.post("/api/projects/{slug}/brief/interpret", response_model=BriefOut)
-async def interpret_brief(slug: str, body: BriefInterpretIn) -> BriefOut:
+async def interpret_brief(slug: str, body: BriefInterpretIn, request: Request) -> BriefOut:
     """
     Interpret a free-form requirements prompt into a structured brief using OpenWebUI.
     The slug is currently just passed through for logging/consistency; the brief itself
@@ -235,6 +238,7 @@ async def interpret_brief(slug: str, body: BriefInterpretIn) -> BriefOut:
     
     Target completion time: ~20-30 seconds with qwen2.5:3b
     """
+    get_project_or_404(slug, current_user(request), request=request)
     data = await _call_openwebui(body.prompt)
     brief = _extract_brief_from_response(data)
     return BriefOut(brief=brief)

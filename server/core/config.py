@@ -2,17 +2,84 @@
 
 import os
 
-# Shared secret used for Workbench session / signing
-AW_SECRET = os.getenv("AW_SECRET", "dev-aw-secret-change-me")
+# Deployment environment. Anything other than a dev value is treated as
+# production for the purpose of security defaults.
+APP_ENV = os.getenv("APP_ENV", "dev").strip().lower()
+_IS_PROD = APP_ENV in ("prod", "production", "staging")
+
+# Shared secret used for Workbench session / signing.
+# The built-in default is insecure (publicly known) and must never be used in
+# production — with it, an attacker can forge a session cookie for any user.
+_DEFAULT_AW_SECRET = "dev-aw-secret-change-me"
+AW_SECRET = os.getenv("AW_SECRET", _DEFAULT_AW_SECRET)
+if _IS_PROD and AW_SECRET == _DEFAULT_AW_SECRET:
+    raise RuntimeError(
+        "AW_SECRET must be set to a strong, unique value when APP_ENV is "
+        f"'{APP_ENV}'. The built-in development default is publicly known and "
+        "would allow session forgery and decryption of stored secrets."
+    )
 
 # Name of the session cookie used by Workbench
 SESSION_COOKIE = "aw_session"
 
-# MkDocs base for preview links
-DOCS_BASE = os.getenv("DOCS_BASE", "https://docs.shafie.org").rstrip("/")
+# Mark the session cookie Secure (HTTPS-only). Workbench is served over HTTPS
+# via the Cloudflare tunnel in production, so default to Secure there; allow an
+# explicit override so local HTTP development still works.
+SESSION_COOKIE_SECURE = os.getenv(
+    "SESSION_COOKIE_SECURE", "true" if _IS_PROD else "false"
+).strip().lower() in ("1", "true", "yes", "on")
 
-# NEW — OpenWebUI API backend URL
-OPENWEBUI_API_URL = os.getenv("OPENWEBUI_API_URL", "").rstrip("/")
+def _clean_base(value: str) -> str:
+    """Normalise a base URL: trim whitespace and a single trailing slash.
+
+    An empty value is returned as "" so callers can treat it as "same-origin /
+    use a relative link", which is what makes the app host-agnostic.
+    """
+    return (value or "").strip().rstrip("/")
+
+
+# ---------------------------------------------------------------------------
+# Public URLs & branding (portability layer)
+#
+# Every value below is environment-driven so the Workbench can be dropped into
+# any target (localhost, a corporate host, a different domain) WITHOUT editing
+# source. Defaults are intentionally generic/relative — an empty base URL means
+# "same origin", which produces relative links that work behind any hostname.
+# ---------------------------------------------------------------------------
+
+# Public base URL of the generated MkDocs documentation site.
+# Empty (default) => relative links (same origin as whatever serves the docs).
+DOCS_BASE = _clean_base(os.getenv("DOCS_BASE", ""))
+
+# Public base URL of THIS Workbench instance (used in generated "source" links
+# and by the docs site to call the API). Empty => same origin / relative.
+WORKBENCH_BASE = _clean_base(os.getenv("WORKBENCH_BASE", ""))
+
+# OpenWebUI backend API URL (server-to-server LLM calls).
+OPENWEBUI_API_URL = _clean_base(os.getenv("OPENWEBUI_API_URL", ""))
+
+# OpenWebUI public URL (shown as a nav link in the UI). Falls back to the API
+# URL if a separate public URL is not provided.
+OPENWEBUI_PUBLIC_URL = _clean_base(os.getenv("OPENWEBUI_PUBLIC_URL", "")) or OPENWEBUI_API_URL
+
+# Public PlantUML server used to render diagram links in the docs.
+# Empty => diagram image links are omitted rather than pointing at a dead host.
+PLANTUML_SERVER_BASE = _clean_base(os.getenv("PLANTUML_SERVER_BASE", ""))
+
+# Branding shown in the UI chrome. Fully optional.
+BRAND_NAME = os.getenv("BRAND_NAME", "ArchAiTect Workbench").strip()
+BRAND_AUTHOR = os.getenv("BRAND_AUTHOR", "").strip()
+BRAND_AUTHOR_URL = _clean_base(os.getenv("BRAND_AUTHOR_URL", ""))
+
+# Comma-separated list of origins allowed to call the API cross-origin (CORS).
+# Default is empty (no cross-origin access) — the most secure default. Set this
+# to your docs host, e.g. "https://docs.example.com", when the docs site and the
+# Workbench are served from different origins. "*" is accepted for open demos.
+def _parse_origins(raw: str) -> list[str]:
+    return [o.strip().rstrip("/") for o in (raw or "").split(",") if o.strip()]
+
+
+CORS_ORIGINS = _parse_origins(os.getenv("CORS_ORIGINS", ""))
 
 # Database URL
 DATABASE_URL = os.getenv("DATABASE_URL", "sqlite:///./workbench.db")

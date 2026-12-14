@@ -1,0 +1,12 @@
+@startuml
+!includeurl https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Context.puml
+LAYOUT_WITH_LEGEND()
+
+Person(user, "User")
+System_Boundary(sys, "{{TITLE}}") {
+  System(svc, "{{TITLE}} Service")
+}
+Rel(user, svc, "Uses")
+
+SHOW_LEGEND()
+@enduml

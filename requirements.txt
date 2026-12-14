@@ -1,3 +1,2 @@
 -r server/requirements.txt
 -r docs/requirements.txt
--r site/requirements.txt

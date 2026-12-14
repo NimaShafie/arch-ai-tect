@@ -6,13 +6,15 @@ import json
 from pathlib import Path
 from typing import Any, Dict, Optional
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel
 from sqlmodel import select
 
 from server.db import get_session
 from server.models import Project
 from server.services.files import ensure_project_tree
+from server.core.session import current_user
+from server.core.projects import get_project_or_404
 
 router = APIRouter(
     prefix="/api/projects",
@@ -24,21 +26,6 @@ DOCS_ROOT = Path("docs/projects")
 
 class BriefPayload(BaseModel):
     brief: Dict[str, Any]
-
-
-def _get_project_or_404(slug: str, session) -> Project:
-    """
-    Fetch a Project by slug or raise HTTP 404.
-    Uses the same select(...) pattern as ui.py.
-    """
-    project = session.exec(
-        select(Project).where(Project.slug == slug)
-    ).first()
-
-    if not project:
-        raise HTTPException(status_code=404, detail=f"Project '{slug}' not found")
-
-    return project
 
 
 def _brief_path(slug: str) -> Path:
@@ -193,6 +180,7 @@ See the Architecture Spec and generated diagrams for detailed functional require
 @router.get("/{slug}/brief")
 def get_brief(
     slug: str,
+    request: Request,
     session=Depends(get_session),
 ) -> Dict[str, Optional[Dict[str, Any]]]:
     """
@@ -202,7 +190,7 @@ def get_brief(
         { "brief": {...} }  if the file exists
         { "brief": null }   if it does not (no 404 in that case)
     """
-    _get_project_or_404(slug, session)
+    get_project_or_404(slug, current_user(request), request=request)
 
     path = _brief_path(slug)
     if not path.exists():
@@ -224,6 +212,7 @@ def get_brief(
 def save_brief(
     slug: str,
     payload: BriefPayload,
+    request: Request,
     session=Depends(get_session),
 ) -> Dict[str, Any]:
     """
@@ -234,7 +223,7 @@ def save_brief(
 
     Creates or overwrites docs/projects/{slug}/brief.json.
     """
-    project = _get_project_or_404(slug, session)
+    project = get_project_or_404(slug, current_user(request), request=request)
 
     # Ensure docs tree is present for this project.
     try:

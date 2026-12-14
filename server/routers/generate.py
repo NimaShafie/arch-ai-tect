@@ -5,11 +5,13 @@ from pathlib import Path
 import json
 import os
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel
 
 from server.schemas import DiagramChoices
 from server.services.orchestrator import generate_all, _diagram_stub_puml
+from server.core.session import current_user
+from server.core.projects import get_project_or_404
 
 router = APIRouter(tags=["generate"])
 
@@ -177,7 +179,9 @@ def _trigger_docs_refresh_local() -> None:
 
 
 @router.post("/api/projects/{slug}/generate", response_model=GenerateResponse)
-async def generate_project(slug: str, body: GenerateRequest) -> GenerateResponse:
+async def generate_project(
+    slug: str, body: GenerateRequest, request: Request
+) -> GenerateResponse:
     """
     Trigger diagram + docs generation for a project slug.
 
@@ -186,6 +190,8 @@ async def generate_project(slug: str, body: GenerateRequest) -> GenerateResponse
     Then we ensure that per-diagram Markdown pages exist so that MkDocs
     routes like /projects/<slug>/diagrams/c4_context/ are not 404.
     """
+    get_project_or_404(slug, current_user(request), request=request)
+
     if not body.diagrams:
         raise HTTPException(status_code=400, detail="No diagram types provided")
 

@@ -4,7 +4,7 @@ Generate docs/projects/index.md and the nav fragments from Workbench.
 Never fails the build: on any fetch error, we write a minimal/fallback page.
 
 Inputs (optional):
-  WORKBENCH_URL  default: https://workbench.shafie.org
+  WORKBENCH_URL  default: http://localhost:8000
   OUTPUT_DIR     default: docs/projects
 """
 
@@ -20,7 +20,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 DOCS = ROOT / "docs"
 OUT_DIR = DOCS / "projects"
 
-BASE = os.getenv("WORKBENCH_URL", "https://workbench.shafie.org").rstrip("/")
+BASE = os.getenv("WORKBENCH_URL", "http://localhost:8000").rstrip("/")
 API  = f"{BASE}/api/projects"
 
 UA = (

@@ -1,19 +1,25 @@
-tunnel: ece96b09-4653-4e03-8a6b-decbbc2f1b14
+# Cloudflare Tunnel config (OPTIONAL — only used with `--profile tunnel`).
+#
+# This file is a template. Replace the placeholder tunnel id and hostnames with
+# your own, and provide credentials.json out-of-band (it is gitignored and must
+# never be committed). If you expose the stack a different way (reverse proxy,
+# corporate ingress, VPN), you can ignore this file entirely.
+tunnel: REPLACE_WITH_YOUR_TUNNEL_ID
 credentials-file: /etc/cloudflared/credentials.json
 
 ingress:
-  - hostname: ai.shafie.org
+  - hostname: ai.example.com
     path: /webhook
     service: http://webhook:9000
 
-  - hostname: ai.shafie.org
+  - hostname: ai.example.com
     service: http://openwebui:8080
 
-  - hostname: docs.shafie.org
+  - hostname: docs.example.com
     service: http://docs:8080
-  - hostname: uml.shafie.org
+  - hostname: uml.example.com
     service: http://plantuml:8080
-  - hostname: kroki.shafie.org
+  - hostname: kroki.example.com
     service: http://kroki:8000
 
   - service: http_status:404

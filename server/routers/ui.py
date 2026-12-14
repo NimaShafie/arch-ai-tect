@@ -113,7 +113,7 @@ def ui_home_post():
 @router.get("/ui/{slug}", response_class=HTMLResponse, include_in_schema=False)
 def ui_project(slug: str, request: Request, session=Depends(get_session)):
     """
-    GET /ui/{slug}  -> Project detail page (e.g., /ui/disney-ai-v3)
+    GET /ui/{slug}  -> Project detail page (e.g., /ui/my-project)
     """
     project = session.exec(
         select(Project).where(Project.slug == slug)
@@ -229,7 +229,7 @@ def api_create_project(payload: ProjectCreate, session=Depends(get_session)):
         pass
 
     # NEW: best-effort full docs refresh (projects index + per-project index
-    # + MkDocs container restart so docs.shafie.org reflects the change)
+    # + MkDocs container restart so the docs site reflects the change)
     _trigger_docs_refresh()
 
     return {

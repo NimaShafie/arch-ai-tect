@@ -192,13 +192,13 @@
 <body>
   <div class="container">
     <nav class="nav">
-      <div class="brand">ArchAiTect Workbench</div>
+      <div class="brand">{{ BRAND_NAME }}</div>
       <div class="nav-links">
-        <!-- Removed "New Project"; all remaining open in new tabs -->
-        <a class="pill" href="https://workbench.shafie.org/" rel="noopener">Workbench</a>
-        <a class="pill" href="https://docs.shafie.org/" target="_blank" rel="noopener">Docs</a>
+        <!-- Links are config-driven; a blank base renders as a relative link. -->
+        <a class="pill" href="{{ WORKBENCH_BASE }}/" rel="noopener">Workbench</a>
+        {% if DOCS_BASE %}<a class="pill" href="{{ DOCS_BASE }}/" target="_blank" rel="noopener">Docs</a>{% endif %}
         <a class="pill" href="/docs" target="_blank" rel="noopener">Swagger</a>
-        <a class="pill" href="https://ai.shafie.org/" target="_blank" rel="noopener">Open WebUI</a>
+        {% if OPENWEBUI_PUBLIC_URL %}<a class="pill" href="{{ OPENWEBUI_PUBLIC_URL }}/" target="_blank" rel="noopener">Open WebUI</a>{% endif %}
       </div>
     </nav>
 
@@ -211,8 +211,8 @@
 
   <footer class="site-footer">
     <div class="footer-inner">
-      <span>&copy; 2026 ArchAiTect Workbench</span>
-      <span>Made by <a href="https://github.com/NimaShafie" target="_blank" rel="noopener">Nima Shafie</a></span>
+      <span>&copy; {{ BRAND_NAME }}</span>
+      {% if BRAND_AUTHOR %}<span>Made by {% if BRAND_AUTHOR_URL %}<a href="{{ BRAND_AUTHOR_URL }}" target="_blank" rel="noopener">{{ BRAND_AUTHOR }}</a>{% else %}{{ BRAND_AUTHOR }}{% endif %}</span>{% endif %}
     </div>
   </footer>
 </body>

@@ -9,15 +9,21 @@ from urllib.request import urlopen
 from urllib.error import URLError, HTTPError
 
 from server.services.mkdocs_nav import build_nav
+from server.core import config
 
 # Where all per-project docs live, relative to repo root
 PROJECTS_ROOT = Path("docs") / "projects"
 
-# PlantUML server base for public links (HTML viewer + PNG image)
-PLANTUML_SERVER_BASE = "https://uml.shafie.org"
+# PlantUML server base for public links (HTML viewer + PNG image).
+# Config-driven for portability; empty => diagram image links are omitted.
+PLANTUML_SERVER_BASE = config.PLANTUML_SERVER_BASE
 
 # Optional override for the *pipeline* PNG fetches (internal PlantUML)
 PIPELINE_PLANTUML_BASE = os.getenv("PIPELINE_PLANTUML_BASE", PLANTUML_SERVER_BASE)
+
+# Public base URL of this Workbench, used by the docs-embedded "push" widget to
+# call the API. Empty => same-origin (works when docs + API share a host).
+WORKBENCH_BASE = config.WORKBENCH_BASE
 
 # Files we expect under each project, grouped by section
 # NOTE: these names are aligned with docs/projects/*/package
@@ -651,7 +657,7 @@ def build_pipeline_diagram_markdown(
     )
 
     bullets = _requirements_bullets_from_plantuml(code or "", section_title)
-    source_url = f"https://workbench.shafie.org/projects/{project_slug}/"
+    source_url = f"{WORKBENCH_BASE}/projects/{project_slug}/"
 
     out: list[str] = []
     out.append(f"# {section_title}")
@@ -868,7 +874,7 @@ def build_project_indexes() -> None:
 (async function() {{
   var slug = '{js_slug}';
   try {{
-    var r = await fetch('https://workbench.shafie.org/api/projects/' + slug + '/pipeline/config',
+    var r = await fetch('{WORKBENCH_BASE}/api/projects/' + slug + '/pipeline/config',
       {{credentials: 'include'}});
     if (r.ok) {{
       var cfg = await r.json();
@@ -907,7 +913,7 @@ async function awPushToGitHub(slug) {{
 
   try {{
     var resp = await fetch(
-      'https://workbench.shafie.org/api/projects/' + slug + '/pipeline',
+      '{WORKBENCH_BASE}/api/projects/' + slug + '/pipeline',
       {{
         method:  'POST',
         headers: {{'Content-Type': 'application/json'}},

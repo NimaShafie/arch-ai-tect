@@ -5,15 +5,19 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Optional
 
-from fastapi import APIRouter, Body, Depends, HTTPException
+from fastapi import APIRouter, Body, Depends, HTTPException, Request
 from pydantic import BaseModel
 from sqlmodel import select
 
 from server.db import get_session
 from server.models import Setting
+from server.core.session import current_user
+from server.core.projects import get_project_or_404
+from server.core.secrets import encrypt_secret, decrypt_secret
 from server.services.run_build_nav import (
     PROJECTS_ROOT,
     DIAGRAM_FILES,
+    WORKBENCH_BASE,
     _read_without_leading_title,
     build_pipeline_diagram_markdown,
 )
@@ -87,7 +91,7 @@ def _build_pipeline_files(slug: str) -> dict[str, str]:
         "",
         "---",
         "",
-        f"_Source: generated from [ArchAiTect Workbench](https://workbench.shafie.org/projects/{slug}/)_",
+        f"_Source: generated from [ArchAiTect Workbench]({WORKBENCH_BASE}/projects/{slug}/)_",
         "",
     ]).rstrip() + "\n"
 
@@ -139,7 +143,7 @@ async def _do_pipeline(slug: str, req: PipelineRequest, session) -> dict:
         if not repo:
             repo = repo_s.value if repo_s else None
         if not token:
-            token = tok_s.value if tok_s else None
+            token = decrypt_secret(tok_s.value) if tok_s else None
 
     if not repo or not token:
         raise HTTPException(
@@ -153,13 +157,13 @@ async def _do_pipeline(slug: str, req: PipelineRequest, session) -> dict:
     if "/" not in repo:
         raise HTTPException(
             status_code=400,
-            detail="repo must be in 'owner/repo' format (e.g. NimaShafie/test-repo)",
+            detail="repo must be in 'owner/repo' format (e.g. my-org/my-repo)",
         )
 
-    # Persist config so future calls can omit repo/token
+    # Persist config so future calls can omit repo/token (token encrypted at rest)
     for key, val in [
         (f"project:{slug}:github_repo", repo),
-        (f"project:{slug}:github_token", token),
+        (f"project:{slug}:github_token", encrypt_secret(token)),
     ]:
         s = session.exec(select(Setting).where(Setting.key == key)).first()
         if s:
@@ -199,6 +203,7 @@ async def _do_pipeline(slug: str, req: PipelineRequest, session) -> dict:
 @router.post("/{slug}/pipeline")
 async def send_to_pipeline(
     slug: str,
+    request: Request,
     req: Optional[PipelineRequest] = Body(default=None),
     session=Depends(get_session),
 ):
@@ -212,13 +217,15 @@ async def send_to_pipeline(
     If omitted, falls back to the per-project stored configuration.
     The provided repo/token are saved for future calls.
     """
+    get_project_or_404(slug, current_user(request), request=request)
     return await _do_pipeline(slug, req or PipelineRequest(), session)
 
 
 @router.get("/{slug}/pipeline")
-async def send_to_pipeline_get(slug: str, session=Depends(get_session)):
+async def send_to_pipeline_get(slug: str, request: Request, session=Depends(get_session)):
     """
     GET variant — uses stored per-project GitHub config only.
     Useful for testing or direct browser navigation.
     """
+    get_project_or_404(slug, current_user(request), request=request)
     return await _do_pipeline(slug, PipelineRequest(), session)

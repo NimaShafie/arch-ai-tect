@@ -8,46 +8,22 @@
 
 (function () {
   const cfg = window.__WB_CFG || {};
-  const DEFAULT_API = "https://workbench.shafie.org";
-  const WB_BASE = DEFAULT_API;
+  // Default to same-origin so the docs site talks to whatever host serves it.
+  // Override via window.__WB_API_BASE or mkdocs `extra.endpoints.workbench`.
+  const DEFAULT_API = "";
 
-  // Static fallback projects (used if the API call fails).
-  const STATIC_PROJECTS = [
-    {
-      slug: "dev-kit",
-      name: "Dev Kit",
-      summary: "A C++ package management system hosted as a Python localhost server, supporting installation of pre-packaged tools, libraries, and plug-ins.",
-      tagline: "Architecture workspace",
-      created_at: "2026-04-12",
-    },
-    {
-      slug: "hover-and-click",
-      name: "Hover And Click",
-      summary: "Architecture workspace managed by the ArchAiTect Workbench.",
-      tagline: "Architecture workspace",
-      created_at: "2025-12-02",
-    },
-    {
-      slug: "v4-test",
-      name: "V4 Test",
-      summary: "Architecture workspace managed by the ArchAiTect Workbench.",
-      tagline: "Architecture workspace",
-      created_at: "2025-12-02",
-    },
-    {
-      slug: "disney-ai-v3",
-      name: "Disney+ AI Clone",
-      summary: "End-to-end architecture for a Disney+ style streaming platform with AI-assisted workflows.",
-      tagline: "Reference architecture",
-      created_at: "2025-11-23",
-      github_url: "https://github.com/SevDev21/disney-ai-plus",
-    },
-  ];
+  // Static fallback projects (used only if the API call fails). Empty by
+  // default so no instance leaks example data; the live API is the source
+  // of truth. Populate this list if you want a curated offline fallback.
+  const STATIC_PROJECTS = [];
 
+  // Resolved Workbench base (config override, global override, else same-origin).
+  // Used both for API calls and for "Open in Workbench" links.
   const API_BASE =
     cfg.API_BASE ||
     window.__WB_API_BASE ||
     DEFAULT_API;
+  const WB_BASE = API_BASE;
 
   async function fetchProjects() {
     const bust = Date.now().toString();

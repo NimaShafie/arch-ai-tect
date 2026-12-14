@@ -13,6 +13,7 @@ from server.services.run_build_nav import (
     PROJECTS_ROOT,
     DIAGRAM_FILES,
     PLANTUML_SERVER_BASE,
+    WORKBENCH_BASE,
     encode_plantuml,
     _PLANTUML_BLOCK_RE,
 )
@@ -27,7 +28,8 @@ def _get_repo_dir() -> Path:
     if not repo_dir_env:
         raise PipelineSyncError(
             "PIPELINE_REPO_DIR environment variable is not set. "
-            "It must point to a local clone of SevDev21/disney-ai-plus."
+            "It must point to a local clone of the target repository that "
+            "generated docs are synced into."
         )
     repo_dir = Path(repo_dir_env).expanduser().resolve()
     if not repo_dir.exists():
@@ -49,7 +51,7 @@ def _extract_pre_diagrams_markdown(project_dir: Path) -> str:
     """
     Take docs/projects/<slug>/index.md and return everything BEFORE the
     '### Diagrams' heading. This becomes docs/architecture/<slug>.md
-    in the disney-ai-plus repo.
+    in the target repo.
     """
     index_path = project_dir / "index.md"
     if not index_path.exists():
@@ -175,7 +177,7 @@ def _build_diagram_doc(
     png_url = f"{PLANTUML_SERVER_BASE}/png/{encoded}"
 
     bullets = _requirements_bullets_from_plantuml(plantuml_code, diagram_title)
-    source_url = f"https://workbench.shafie.org/projects/{slug}/"
+    source_url = f"{WORKBENCH_BASE}/projects/{slug}/"
 
     out: list[str] = []
     out.append(f"# {diagram_title}")
@@ -217,7 +219,7 @@ def _build_diagram_doc(
 def sync_project_to_pipeline(slug: str, do_git: bool = True) -> dict:
     """
     Copy the current project's architecture + diagrams into the
-    SevDev21/disney-ai-plus repo.
+    the target repo.
 
     If do_git is True (default), also git add/commit/push.
     When called from the FastAPI pipeline endpoint we set do_git=False
@@ -243,7 +245,7 @@ def sync_project_to_pipeline(slug: str, do_git: bool = True) -> dict:
     arch_dir.mkdir(parents=True, exist_ok=True)
     arch_path = arch_dir / f"{slug}.md"
 
-    source_url = f"https://workbench.shafie.org/projects/{slug}/"
+    source_url = f"{WORKBENCH_BASE}/projects/{slug}/"
 
     # Normalize trailing separators so we end up with EXACTLY ONE '---'
     # before the Source footer, even if the source index.md had extras.
@@ -293,7 +295,7 @@ def sync_project_to_pipeline(slug: str, do_git: bool = True) -> dict:
         image_name = out_stem.replace("_", "-") + "-diagram.png"
         image_rel_path = Path("images") / image_name
 
-        source_url = f"https://workbench.shafie.org/projects/{slug}/"
+        source_url = f"{WORKBENCH_BASE}/projects/{slug}/"
 
         if code:
             # Normal case: write full doc with Requirements + PlantUML block

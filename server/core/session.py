@@ -2,7 +2,7 @@
 from typing import Dict, Any, Optional, List
 from itsdangerous import URLSafeSerializer, BadSignature
 from fastapi import Request, Response
-from .config import AW_SECRET, SESSION_COOKIE
+from .config import AW_SECRET, SESSION_COOKIE, SESSION_COOKIE_SECURE
 from ..db import get_session
 from ..models import User
 
@@ -23,6 +23,7 @@ def _write(resp: Response, payload: Dict[str, Any]) -> None:
         _signer.dumps(payload),
         httponly=True,
         samesite="lax",
+        secure=SESSION_COOKIE_SECURE,
         max_age=60 * 60 * 24 * 14,
     )
 

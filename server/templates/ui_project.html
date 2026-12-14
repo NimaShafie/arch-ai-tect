@@ -59,19 +59,19 @@
   <div style="margin-bottom:20px;">
     <h1 class="h1" style="margin-bottom:4px;">{{ project.name }}</h1>
     <p class="muted" style="margin-bottom:16px;">Project workspace for {{ project.slug }}</p>
-    <!-- Docs pill nav → hard-pointed to MkDocs host -->
+    <!-- Docs pill nav → config-driven MkDocs host ({{ DOCS_BASE or 'relative' }}) -->
     <div style="display:flex; flex-wrap:wrap; gap:8px;">
-      <a href="https://docs.shafie.org/projects/{{ project.slug }}/"
+      <a href="{{ DOCS_BASE }}/projects/{{ project.slug }}/"
          target="_blank" class="btn pill">Project Docs Home</a>
-      <a href="https://docs.shafie.org/projects/{{ project.slug }}/package/spec/"
+      <a href="{{ DOCS_BASE }}/projects/{{ project.slug }}/package/spec/"
          target="_blank" class="btn pill">Spec</a>
-      <a href="https://docs.shafie.org/projects/{{ project.slug }}/package/srs/"
+      <a href="{{ DOCS_BASE }}/projects/{{ project.slug }}/package/srs/"
          target="_blank" class="btn pill">SRS</a>
-      <a href="https://docs.shafie.org/projects/{{ project.slug }}/package/reference-arch/"
+      <a href="{{ DOCS_BASE }}/projects/{{ project.slug }}/package/reference-arch/"
          target="_blank" class="btn pill">Reference Architecture</a>
-      <a href="https://docs.shafie.org/projects/{{ project.slug }}/package/implementation-guide/"
+      <a href="{{ DOCS_BASE }}/projects/{{ project.slug }}/package/implementation-guide/"
          target="_blank" class="btn pill">Implementation Guide</a>
-      <a href="https://docs.shafie.org/projects/{{ project.slug }}/diagrams/"
+      <a href="{{ DOCS_BASE }}/projects/{{ project.slug }}/diagrams/"
          target="_blank" class="btn pill">Diagrams</a>
     </div>
   </div>
@@ -264,7 +264,7 @@
             Browse generated documentation and diagrams rendered via MkDocs and PlantUML/Kroki.
           </p>
           <a
-            href="https://docs.shafie.org/projects/{{ project.slug }}/"
+            href="{{ DOCS_BASE }}/projects/{{ project.slug }}/"
             target="_blank"
             class="btn primary"
             style="display:inline-flex; align-items:center; justify-content:center; padding:10px 18px;"

@@ -112,3 +112,20 @@ docs/projects/_nav.generated.yml
 # ignore .md files that are auto generate and updated
 docs/projects/index.md
 docs/_generated_projects_nav.yml
+
+# --- Secrets: private keys & tunnel credentials (never commit) ---
+# NOTE: files already committed stay in history until the owner purges them.
+# These rules only stop them being re-added after `git rm --cached`.
+compose/cloudflared/credentials.json
+**/cloudflared/credentials.json
+*.pem
+*_rsa
+*_ed25519
+*.p12
+*.pfx
+id_rsa
+id_ed25519
+
+# runtime/process files
+*.pid
+.server.pid

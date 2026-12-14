@@ -1,9 +1,11 @@
 # compose/docs/Dockerfile
 
-FROM python:3.12-slim
+FROM python:3.13-slim-bookworm
 
-# System deps for building Python packages & using git/curl
+# System deps for building Python packages & using git/curl.
+# apt-get upgrade pulls the latest security patches for the base OS packages.
 RUN apt-get update && \
+    apt-get upgrade -y && \
     apt-get install -y --no-install-recommends \
         build-essential \
         git \
@@ -19,7 +21,6 @@ WORKDIR /work
 COPY requirements.txt ./requirements.txt
 COPY server/requirements.txt ./server/requirements.txt
 COPY docs/requirements.txt ./docs/requirements.txt
-COPY site/requirements.txt ./site/requirements.txt
 
 # Install your project deps (this brings in sqlmodel etc.)
 RUN pip install --no-cache-dir -r requirements.txt

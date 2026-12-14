@@ -106,7 +106,7 @@
   }
 
   function currentProjectSlug() {
-    // Expect paths like /projects/test-2/... on docs.shafie.org
+    // Expect paths like /projects/<slug>/... on the docs site
     var parts = (window.location.pathname || "").split("/");
     // ["", "projects", "test-2", ...]
     var idx = parts.indexOf("projects");
@@ -126,8 +126,9 @@
       return;
     }
 
+    // Default to same-origin; override via window.AW_WORKBENCH_BASE.
     const base =
-      window.AW_WORKBENCH_BASE || "https://workbench.shafie.org";
+      window.AW_WORKBENCH_BASE || "";
 
     const url =
       base.replace(/\/$/, "") +
@@ -215,7 +216,7 @@
         }
 
         html +=
-          "<p style='margin-top:8px; font-size:12px; color:#555;'>You can confirm in GitHub under the <code>disney-ai-plus</code> repository.</p>";
+          "<p style='margin-top:8px; font-size:12px; color:#555;'>You can confirm the push in the target GitHub repository.</p>";
 
         updatePipelineModal(html);
       } else {

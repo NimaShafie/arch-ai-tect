@@ -2,10 +2,10 @@
 *Your AI co-architect for turning ideas into software blueprints.*
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Build](https://img.shields.io/github/actions/workflow/status/YOUR-USER/ArchAItect/docker-build.yml?label=build)](https://github.com/NimaShafie/arch-ai-tect/actions)
-[![Docker](https://img.shields.io/badge/Docker-ready-2496ED?logo=docker&logoColor=white)](https://hub.docker.com/r/NimaShafie/arch-ai-tect)
+[![Build](https://img.shields.io/badge/CI-GitHub%20Actions-2088FF?logo=githubactions&logoColor=white)](.github/workflows/ci.yml)
+[![Docker](https://img.shields.io/badge/Docker-ready-2496ED?logo=docker&logoColor=white)](compose/docker-compose.yml)
 [![Models](https://img.shields.io/badge/Ollama-supported-success?logo=ollama&logoColor=white)](https://ollama.ai/library)
-[![Docs](https://img.shields.io/badge/Docs-MkDocs%20Material-6C63FF?logo=readthedocs&logoColor=white)](https://docs.shafie.org)
+[![Docs](https://img.shields.io/badge/Docs-MkDocs%20Material-6C63FF?logo=readthedocs&logoColor=white)](mkdocs.yml)
 [![Agentic AI](https://img.shields.io/badge/Mode-Agentic-brightgreen?logo=openai&logoColor=white)](#)
 
 ArchAItect helps software architects and engineering teams move from **concept to structured design** faster than ever.  
@@ -19,5 +19,42 @@ Using a combination of local and agentic AI tools, ArchAItect generates key soft
 - Saves hours of manual diagramming and document prep  
 - Integrates with Markdown, MkDocs, or other doc systems  
 - Works locally via Docker with Ollama and Open-WebUI for privacy-safe AI workflows  
+- **Portable by design:** no hardcoded hostnames — every URL, brand string, and
+  integration target is environment-driven, so it drops into any host, domain,
+  or corporate environment. See [`.env.example`](.env.example) and
+  [`docs/INTEGRATION.md`](docs/INTEGRATION.md).
 
 > “Think. Design. Generate. Deliver.” — ArchAItect
+
+## Quick start (local)
+
+```bash
+cp .env.example .env            # optional — sensible localhost defaults otherwise
+pip install -r server/requirements.txt
+uvicorn server.app:app --reload # http://localhost:8000
+```
+
+Or the full stack (Workbench + Ollama + OpenWebUI + docs + diagram servers):
+
+```bash
+cd compose && docker compose up -d
+```
+
+## Dropping it into your environment
+
+Nothing is hardwired to a specific host. Point it at your infrastructure by
+setting environment variables (full list in [`.env.example`](.env.example)):
+
+| Variable | Purpose |
+| --- | --- |
+| `APP_ENV` | `dev` or `prod`/`staging` (prod enforces a real secret) |
+| `AW_SECRET` | signs sessions + encrypts stored tokens at rest |
+| `WORKBENCH_BASE` / `DOCS_BASE` | public URLs (blank = relative/same-origin) |
+| `CORS_ORIGINS` | origins allowed to call the API cross-origin |
+| `OPENWEBUI_API_URL` | your LLM backend (OpenWebUI/Ollama) |
+| `PLANTUML_SERVER_BASE` | diagram rendering server |
+| `DATABASE_URL` | defaults to local SQLite; point at Postgres etc. |
+| `BRAND_NAME` / `BRAND_AUTHOR` | white-label the UI |
+
+See **[docs/INTEGRATION.md](docs/INTEGRATION.md)** for a corporate-deployment
+checklist (auth, secrets, networking, data).

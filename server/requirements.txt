@@ -1,13 +1,19 @@
-fastapi==0.115.2
-uvicorn[standard]==0.30.6
-pydantic==2.9.2
-sqlmodel==0.0.22
+# Pinned for reproducibility. Versions verified together in an isolated venv
+# (app imports + passlib/bcrypt auth round-trip) and audited clean with pip-audit.
+fastapi==0.168.0
+uvicorn[standard]==0.56.0
+pydantic==2.12.5
+sqlmodel==0.0.50
 python-slugify==8.0.4
-pyyaml==6.0.2
-jsonschema==4.23.0
-jinja2==3.1.4
-python-multipart==0.0.20
+pyyaml==6.0.3
+jsonschema==4.26.0
+jinja2==3.1.6
+python-multipart==0.0.31
 itsdangerous==2.2.0
+# passlib 1.7.4 is the last release and is incompatible with bcrypt>=5
+# (raises ValueError on verify), so bcrypt is pinned to the latest 4.x.
 passlib[bcrypt]==1.7.4
-httpx>=0.28.1
-sqlmodel
+bcrypt==4.3.0
+httpx==0.29.0
+# Used to encrypt stored secrets (e.g. GitHub PATs) at rest.
+cryptography==50.0.0

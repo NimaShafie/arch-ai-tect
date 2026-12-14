@@ -3,7 +3,7 @@
 Generates docs/projects/index.md and _generated_projects_nav.yml from Workbench.
 
 Env:
-  WB_BASE  = https://workbench.shafie.org (default)
+  WB_BASE  = http://localhost:8000 (default)
   WB_TOKEN = optional bearer or service token for Cloudflare/Access
 """
 from __future__ import annotations
@@ -15,7 +15,7 @@ PROJ = DOCS / "projects"
 
 PROJ.mkdir(parents=True, exist_ok=True)
 
-base = os.getenv("WB_BASE", "https://workbench.shafie.org").rstrip("/")
+base = os.getenv("WB_BASE", "http://localhost:8000").rstrip("/")
 url  = f"{base}/api/projects"
 
 req = urllib.request.Request(url)
