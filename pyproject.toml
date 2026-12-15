@@ -1,0 +1,8 @@
+[tool.pytest.ini_options]
+# Put the repo root on sys.path so `import server...` works no matter where
+# pytest is invoked from (CI runs `pytest -q` from the checkout root). Without
+# this, pytest's default "prepend" import mode only adds the tests/ directory,
+# and the top-level `server` package is not importable.
+pythonpath = ["."]
+testpaths = ["tests"]
+addopts = "-q"

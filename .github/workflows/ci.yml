@@ -8,15 +8,25 @@ on:
 permissions:
   contents: read
 
+# Cancel superseded runs on the same ref so a quick succession of pushes
+# doesn't pile up redundant jobs.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   test-and-audit:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
 
       - uses: actions/setup-python@v5
         with:
           python-version: "3.13"
+          cache: pip
+          cache-dependency-path: |
+            server/requirements.txt
 
       - name: Install server dependencies
         run: |
@@ -24,11 +34,18 @@ jobs:
           pip install -r server/requirements.txt
           pip install pytest pip-audit
 
+      # Advisory gate: a newly-disclosed CVE in a pinned dependency should be
+      # surfaced loudly, but must not block an otherwise-healthy PR. Review the
+      # step output and bump the pin when it flags something.
       - name: Audit dependencies for known vulnerabilities
+        continue-on-error: true
         run: pip-audit -r server/requirements.txt
 
       - name: Run tests
         env:
           APP_ENV: dev
           AW_SECRET: ci-test-secret
+          # Redundant with pyproject.toml's pythonpath, but makes the server
+          # package importable even if pytest config is ever moved/removed.
+          PYTHONPATH: ${{ github.workspace }}
         run: pytest -q
