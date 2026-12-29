@@ -85,7 +85,7 @@ docs-serve: nav
 
 # --- Project helpers (Option A flow via API) ----------------------------------
 # Usage:
-#   make proj-new N="Disney+ Clone" S="disney-plus" T="Disney+ Clone"
+#   make proj-new N="My Project" S="my-project" T="My Project"
 proj-new:
 	@test -n "$(N)" || (echo "Set N='Name'"; exit 2)
 	@SLUG="$(S)"; \
@@ -99,7 +99,7 @@ proj-new:
 	  -d "$$(jq -n --arg name "$(N)" --arg slug "$$SLUG" --arg nav "$$TITLE" \
 	        '{name:$$name, slug:$$slug, nav_title:$$nav}')" | jq .
 
-#   make proj-brief S="disney-plus" F="docs/projects/disney-plus/brief.json"
+#   make proj-brief S="my-project" F="docs/projects/my-project/brief.json"
 proj-brief:
 	@test -n "$(S)" || (echo "Set S='slug'"; exit 2)
 	@test -n "$(F)" || (echo "Set F='path/to/brief.json'"; exit 2)
@@ -107,7 +107,7 @@ proj-brief:
 	  -H "Content-Type: application/json" \
 	  --data-binary "@$(F)" | jq .
 
-#   make proj-choices S="disney-plus" TYPES="c4-context,c4-container,deployment,sequence,logical" DIALECTS="structurizr,plantuml,mermaid"
+#   make proj-choices S="my-project" TYPES="c4-context,c4-container,deployment,sequence,logical" DIALECTS="structurizr,plantuml,mermaid"
 proj-choices:
 	@test -n "$(S)" || (echo "Set S='slug'"; exit 2)
 	@TYPES=$${TYPES:-"c4-context,c4-container,deployment,sequence,logical"}; \
@@ -119,7 +119,7 @@ proj-choices:
 	     '{types:($$types|split(",")), dialects:($$di|split(","))}'
 	  )" | jq .
 
-#   make proj-generate S="disney-plus" REFINE=1
+#   make proj-generate S="my-project" REFINE=1
 proj-generate:
 	@test -n "$(S)" || (echo "Set S='slug'"; exit 2)
 	@REF=$${REFINE:-1}; \

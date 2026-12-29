@@ -14,8 +14,9 @@ Tokens:
 """
 from __future__ import annotations
 
+import re
 from typing import Dict, Optional
-from urllib.parse import quote
+from urllib.parse import quote, urlsplit
 
 import httpx
 
@@ -35,6 +36,90 @@ class VcsPushError(Exception):
 def normalise_provider(provider: Optional[str]) -> str:
     p = (provider or "").strip().lower()
     return p if p in VALID_PROVIDERS else "github"
+
+
+# Web hosts we recognise in a pasted URL -> provider. Self-hosted instances are
+# matched against the configured API host instead.
+_SAAS_HOSTS = {
+    "github.com": "github",
+    "gitlab.com": "gitlab",
+    "bitbucket.org": "bitbucket",
+}
+_REPO_SEGMENT = re.compile(r"[A-Za-z0-9_.-]+")
+
+
+def _hostname(value: Optional[str]) -> str:
+    value = (value or "").strip()
+    if not value:
+        return ""
+    try:
+        name = urlsplit(value if "://" in value else f"//{value}").hostname or ""
+    except ValueError:
+        return ""
+    return name[4:] if name.startswith("www.") else name
+
+
+def parse_repo(raw: Optional[str]) -> tuple[str, str]:
+    """
+    Split user input into (web_host, repo_path). web_host is "" for a bare path.
+
+    Accepts owner/repo, group/subgroup/project, http(s):// and ssh:// URLs,
+    git@host:owner/repo, and an optional trailing ".git" or slash.
+    """
+    raw = (raw or "").strip()
+    host, path = "", raw
+    scp = re.fullmatch(r"[^@/\s]+@([^:/\s]+):(.+)", raw)
+    if scp:
+        host, path = scp.group(1).lower(), scp.group(2)
+    elif "://" in raw:
+        try:
+            path = urlsplit(raw).path
+        except ValueError:
+            path = ""
+        host = _hostname(raw)
+        if not host:
+            raise VcsPushError("The repository URL is not valid")
+    elif _hostname(raw.split("/", 1)[0]) in _SAAS_HOSTS and "/" in raw:
+        first, path = raw.split("/", 1)
+        host = _hostname(first)
+    return host, path.strip("/").removesuffix(".git")
+
+
+def resolve_repo(
+    raw: Optional[str], provider: Optional[str], api_host: Optional[str]
+) -> tuple[str, str, Optional[str]]:
+    """
+    Normalise a repo given as a path or URL. Returns (repo, provider, api_host).
+
+    A github.com / gitlab.com / bitbucket.org URL decides the provider, so the
+    token is never sent to a different service than the one in the URL. Any
+    other host must be the configured API host.
+    """
+    provider = normalise_provider(provider)
+    web_host, repo = parse_repo(raw)
+
+    if web_host in _SAAS_HOSTS:
+        provider = _SAAS_HOSTS[web_host]
+        api_host = {
+            "gitlab": _DEFAULT_GITLAB_HOST,
+            "bitbucket": _DEFAULT_BITBUCKET_HOST,
+        }.get(provider)
+    elif web_host and (provider == "github" or web_host != _hostname(api_host)):
+        raise VcsPushError(
+            f"Repository host '{web_host}' is not configured. Use a github.com, "
+            "gitlab.com or bitbucket.org URL, or set the provider and host first."
+        )
+
+    segments = repo.split("/")
+    valid = all(
+        _REPO_SEGMENT.fullmatch(s) and s not in (".", "..", "-") for s in segments
+    )
+    if not valid or len(segments) < 2 or (provider != "gitlab" and len(segments) != 2):
+        raise VcsPushError(
+            "repo must be 'owner/repo' (or 'group/project' on GitLab), "
+            "or the repository's URL"
+        )
+    return repo, provider, api_host
 
 
 def push_files(
@@ -69,7 +154,9 @@ def push_files(
     if provider == "github":
         owner, name = repo.split("/", 1)
         try:
-            return push_files_to_github(owner, name, token, files, message)
+            return push_files_to_github(
+                owner, name, token, files, message, branch=branch
+            )
         except GitHubPushError as exc:
             raise VcsPushError(str(exc)) from exc
     if provider == "gitlab":

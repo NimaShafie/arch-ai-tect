@@ -15,6 +15,33 @@ GENERATED_YAML = DOCS_ROOT / "_generated_projects_nav.yml"
 MKDOCS_YML = Path("mkdocs.yml")
 
 
+# mkdocs.yml uses MkDocs' "!ENV [VAR, default]" tag, which plain safe_load
+# rejects. Read it as an opaque value and write it back unchanged.
+class _EnvTag(list):
+    pass
+
+
+class _MkdocsLoader(yaml.SafeLoader):
+    pass
+
+
+class _MkdocsDumper(yaml.SafeDumper):
+    pass
+
+
+_MkdocsLoader.add_constructor(
+    "!ENV",
+    lambda loader, node: _EnvTag(
+        loader.construct_sequence(node)
+        if isinstance(node, yaml.SequenceNode)
+        else [loader.construct_scalar(node)]
+    ),
+)
+_MkdocsDumper.add_representer(
+    _EnvTag, lambda dumper, v: dumper.represent_sequence("!ENV", v, flow_style=True)
+)
+
+
 # -------------------------------------------------------------------
 # Ensure project docs directory exists
 # -------------------------------------------------------------------
@@ -127,15 +154,18 @@ def _update_mkdocs_nav(projects: List[Project]) -> None:
     if not MKDOCS_YML.exists():
         return
 
-    cfg = yaml.safe_load(MKDOCS_YML.read_text(encoding="utf-8")) or {}
+    cfg = yaml.load(MKDOCS_YML.read_text(encoding="utf-8"), Loader=_MkdocsLoader) or {}
 
-    cfg["nav"] = [
+    nav = [
         {"Home": "index.md"},
         {"Projects": "projects/index.md"},
     ]
+    if cfg.get("nav") == nav:
+        return
+    cfg["nav"] = nav
 
     MKDOCS_YML.write_text(
-        yaml.safe_dump(cfg, sort_keys=False),
+        yaml.dump(cfg, Dumper=_MkdocsDumper, sort_keys=False),
         encoding="utf-8"
     )
 

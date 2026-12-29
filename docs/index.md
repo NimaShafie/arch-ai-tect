@@ -72,7 +72,7 @@ From the Workbench, trigger generation of:
 &nbsp;&nbsp;&nbsp;&nbsp;→ See **Projects** in the left nav to jump into a project.  
 
 &nbsp;&nbsp;&nbsp;&nbsp;**GitHub** – for code-centric collaboration  
-&nbsp;&nbsp;&nbsp;&nbsp;→ [`SevDev21/disney-ai-plus`](https://github.com/SevDev21/disney-ai-plus)
+&nbsp;&nbsp;&nbsp;&nbsp;→ Your project's configured repository (set per project in the Workbench)
 
 ---
 
