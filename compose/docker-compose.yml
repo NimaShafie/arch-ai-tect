@@ -90,6 +90,13 @@ services:
       - XDG_CACHE_HOME=/var/mkdocs/cache
       # PYTHONPATH is also set in the Dockerfile, but keeping this is harmless
       - PYTHONPATH=/work
+      # Public URLs: passed through only when set (shell or compose/.env)
+      - SITE_NAME
+      - DOCS_BASE
+      - WORKBENCH_BASE
+      - OPENWEBUI_PUBLIC_URL
+      - PLANTUML_SERVER_BASE
+      - KROKI_URL
     volumes:
       - ../:/work:rw
       - docs_cache:/var/mkdocs/cache

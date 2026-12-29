@@ -4,6 +4,7 @@ from pathlib import Path
 import re
 import zlib
 import html
+import json
 import os
 from urllib.request import urlopen
 from urllib.error import URLError, HTTPError
@@ -980,7 +981,20 @@ function awPushStatus(el, msg, state) {{
         print(f"[build_project_indexes] Wrote {index_path}")
 
 
+def write_site_config() -> None:
+    """Tell the docs site's JavaScript where the Workbench API lives."""
+    base = json.dumps(config.WORKBENCH_BASE).replace("<", "\\u003c")
+    dest = PROJECTS_ROOT.parent / "assets" / "site-config.js"
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    dest.write_text(
+        "// Generated from WORKBENCH_BASE by run_build_nav.py. Do not edit.\n"
+        f"window.__WB_API_BASE = window.AW_WORKBENCH_BASE = {base};\n",
+        encoding="utf-8",
+    )
+
+
 def main() -> None:
+    write_site_config()
     print("Running build_nav() before starting mkdocs serve...")
     build_nav()
     print("Done.")

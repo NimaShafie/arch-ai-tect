@@ -9,7 +9,7 @@
 (function () {
   const cfg = window.__WB_CFG || {};
   // Default to same-origin so the docs site talks to whatever host serves it.
-  // Override via window.__WB_API_BASE or mkdocs `extra.endpoints.workbench`.
+  // WORKBENCH_BASE overrides it through the generated assets/site-config.js.
   const DEFAULT_API = "";
 
   // Static fallback projects (used only if the API call fails). Empty by
