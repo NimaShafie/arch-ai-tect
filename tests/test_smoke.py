@@ -78,6 +78,101 @@ def test_vcs_push_rejects_bad_repo():
             pass
 
 
+def _patch_vcs_httpx(monkeypatch, handler):
+    """Route vcs_push's httpx.Client through a MockTransport using `handler`."""
+    import httpx
+    from server.services import vcs_push
+
+    transport = httpx.MockTransport(handler)
+    real_client = httpx.Client
+
+    def factory(**kwargs):
+        kwargs.pop("transport", None)
+        return real_client(transport=transport, **kwargs)
+
+    monkeypatch.setattr(vcs_push.httpx, "Client", factory)
+
+
+def test_gitlab_push_roundtrip(monkeypatch):
+    import httpx
+    from server.services import vcs_push
+
+    def handler(request):
+        path = request.url.path
+        if "/repository/files/" in path:
+            # File does not exist yet -> should become a "create" action.
+            return httpx.Response(404, json={"message": "404 Not Found"})
+        if path.endswith("/repository/commits"):
+            body = request.read().decode().replace(" ", "")
+            assert '"action":"create"' in body
+            assert '"branch":"main"' in body
+            return httpx.Response(
+                201,
+                json={
+                    "id": "abc1234def",
+                    "web_url": "https://gitlab.com/grp/proj/-/commit/abc1234def",
+                },
+            )
+        if "/projects/" in path:  # project metadata
+            return httpx.Response(
+                200,
+                json={"default_branch": "main", "web_url": "https://gitlab.com/grp/proj"},
+            )
+        return httpx.Response(500)
+
+    _patch_vcs_httpx(monkeypatch, handler)
+    res = vcs_push.push_files(
+        "gitlab", "grp/proj", "tok", {"docs/a.md": "x"}, "msg"
+    )
+    assert res["commit_sha"] == "abc1234def"
+    assert res["branch"] == "main"
+    assert res["commit_url"].endswith("abc1234def")
+
+
+def test_bitbucket_push_roundtrip(monkeypatch):
+    import httpx
+    from server.services import vcs_push
+
+    def handler(request):
+        path = request.url.path
+        if request.method == "GET":  # repo metadata
+            return httpx.Response(200, json={"mainbranch": {"name": "develop"}})
+        if request.method == "POST" and path.endswith("/src"):
+            body = request.read().decode()
+            assert "message=msg" in body
+            assert "branch=develop" in body
+            return httpx.Response(
+                201,
+                headers={
+                    "Location": "https://api.bitbucket.org/2.0/repositories/ws/repo/commit/deadbeef99"
+                },
+            )
+        return httpx.Response(500)
+
+    _patch_vcs_httpx(monkeypatch, handler)
+    res = vcs_push.push_files(
+        "bitbucket", "ws/repo", "tok", {"docs/a.md": "x"}, "msg"
+    )
+    assert res["commit_sha"] == "deadbeef99"
+    assert res["branch"] == "develop"
+    assert res["repo_url"] == "https://bitbucket.org/ws/repo"
+
+
+def test_gitlab_push_surfaces_auth_error(monkeypatch):
+    import httpx
+    from server.services import vcs_push
+
+    def handler(request):
+        return httpx.Response(401, json={"message": "401 Unauthorized"})
+
+    _patch_vcs_httpx(monkeypatch, handler)
+    try:
+        vcs_push.push_files("gitlab", "grp/proj", "bad", {"a.md": "x"}, "m")
+        assert False, "expected VcsPushError"
+    except vcs_push.VcsPushError as exc:
+        assert "token" in str(exc).lower()
+
+
 def test_database_url_env_is_honored(monkeypatch):
     import server.db as db
 
