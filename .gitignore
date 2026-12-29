@@ -104,6 +104,7 @@ data/*.db
 # cachey project nav files (they’re regenerated)
 docs/_generated_projects_nav.yml
 docs/projects/_nav.generated.yml
+docs/assets/site-config.js
 
 # --- ArchAiTect generated project docs (keep only scaffolding) ---
 /docs/projects/*

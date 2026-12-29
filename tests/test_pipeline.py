@@ -257,3 +257,13 @@ def test_github_push_never_forces(monkeypatch, conflicts, ok):
         with pytest.raises(github_push.GitHubPushError, match="Nothing was overwritten"):
             github_push.push_files_to_github(*args, branch="dev")
     assert not any(forced)
+
+
+def test_site_config_points_docs_js_at_workbench(tmp_path, monkeypatch):
+    from server.services import run_build_nav as nav
+
+    monkeypatch.setattr(nav, "PROJECTS_ROOT", tmp_path / "projects")
+    monkeypatch.setattr(nav.config, "WORKBENCH_BASE", "https://wb.example.test")
+    nav.write_site_config()
+    js = (tmp_path / "assets" / "site-config.js").read_text(encoding="utf-8")
+    assert 'window.__WB_API_BASE = window.AW_WORKBENCH_BASE = "https://wb.example.test";' in js
