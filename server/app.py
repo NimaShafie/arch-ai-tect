@@ -5,9 +5,9 @@ from pathlib import Path
 from fastapi import FastAPI
 from fastapi.responses import RedirectResponse, FileResponse
 from fastapi.staticfiles import StaticFiles
-from fastapi.templating import Jinja2Templates
 from fastapi.middleware.cors import CORSMiddleware
 
+from server.core.templates import templates
 from server.db import init_db
 from server.core import config
 from server.routers import (
@@ -45,21 +45,7 @@ def create_app() -> FastAPI:
     # Initialize DB (safe to call once at startup)
     init_db()
 
-    # Templates
-    templates_dir = Path(__file__).parent / "templates"
-    app.templates = Jinja2Templates(directory=str(templates_dir))
-    app.templates.env.auto_reload = True
-
-    # Expose branding/public-URL config to every template so there are no
-    # hardcoded hostnames in the HTML. Empty bases render as relative links.
-    app.templates.env.globals.update(
-        BRAND_NAME=config.BRAND_NAME,
-        BRAND_AUTHOR=config.BRAND_AUTHOR,
-        BRAND_AUTHOR_URL=config.BRAND_AUTHOR_URL,
-        WORKBENCH_BASE=config.WORKBENCH_BASE,
-        DOCS_BASE=config.DOCS_BASE,
-        OPENWEBUI_PUBLIC_URL=config.OPENWEBUI_PUBLIC_URL,
-    )
+    app.templates = templates
 
     # Static files (CSS, JS, images)
     static_dir = Path(__file__).parent / "static"

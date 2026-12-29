@@ -7,17 +7,16 @@ import sys
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
-from fastapi.templating import Jinja2Templates
 from slugify import slugify
 from sqlmodel import select
 
+from server.core.templates import templates
 from server.db import get_session
 from server.models import Project
 from server.schemas import ProjectCreate
 from server.services.mkdocs_nav import build_nav
 
 # Local templates instance to avoid circular import with server.app
-templates = Jinja2Templates(directory="server/templates")
 
 router = APIRouter(tags=["ui"])
 
