@@ -5,15 +5,14 @@ from typing import Dict, List
 
 from fastapi import APIRouter, Request, Form
 from fastapi.responses import HTMLResponse, RedirectResponse
-from fastapi.templating import Jinja2Templates
 from passlib.hash import bcrypt
 
+from server.core.templates import templates
 from ..db import get_session
 from ..models import User
 from ..core.session import set_user, clear
 
 router = APIRouter()
-templates = Jinja2Templates(directory="server/templates")
 
 # ---------------------------------------------------------------------------
 # Lightweight in-memory brute-force throttle.

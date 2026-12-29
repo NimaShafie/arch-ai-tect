@@ -213,8 +213,11 @@ def test_pages_render(project, monkeypatch):
 
     client, slug, _ = project
     monkeypatch.setattr(ui, "build_nav", lambda: None)  # writes into docs/
-    assert client.get("/").status_code == 200
+    monkeypatch.setitem(ui.templates.env.globals, "DOCS_BASE", "https://docs.example.test")
+    assert 'href="https://docs.example.test/"' in client.get("/").text
     r = client.get(f"/ui/{slug}")
+    assert f'href="https://docs.example.test/projects/{slug}/"' in r.text
+    assert "ArchAiTect Workbench" in r.text
     assert r.status_code == 200 and "pushFolder" in r.text
     r = client.post("/auth/login", data={"email": "nobody@example.test", "password": "x"})
     assert r.status_code == 400 and "Invalid credentials" in r.text
