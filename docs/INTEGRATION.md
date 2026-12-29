@@ -96,7 +96,7 @@ matter for a real deployment:
 | Integration point | How to retarget |
 | --- | --- |
 | LLM backend | `OPENWEBUI_API_URL`, `DEFAULT_LLM_MODEL` |
-| VCS export | GitHub / GitLab / Bitbucket via `GIT_PROVIDER` + `GIT_HOST`, or per-project in the UI; optional local clone via `PIPELINE_EXPORT_REPO` / `PIPELINE_REPO_DIR` |
+| VCS export | GitHub / GitLab / Bitbucket via `GIT_PROVIDER` + `GIT_HOST`, or per-project in the UI |
 | Diagram rendering | `PLANTUML_SERVER_BASE`, `PIPELINE_PLANTUML_BASE`, `KROKI_URL` |
 | Docs publishing | MkDocs config reads the same env vars via `!ENV` |
 | Authentication | Built-in local accounts, or trusted-header SSO (`TRUSTED_AUTH_ENABLED`) |

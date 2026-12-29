@@ -1,6 +1,7 @@
 from datetime import datetime
 from typing import Optional, List
 
+from pydantic import NaiveDatetime
 from sqlmodel import SQLModel, Field, Relationship
 
 
@@ -9,8 +10,8 @@ class User(SQLModel, table=True):
     email: str = Field(index=True, unique=True)
     password_hash: str
     display_name: str
-    created_at: datetime = Field(default_factory=datetime.now)
-    updated_at: datetime = Field(default_factory=datetime.now)
+    created_at: NaiveDatetime = Field(default_factory=datetime.now)
+    updated_at: NaiveDatetime = Field(default_factory=datetime.now)
     projects: List["Project"] = Relationship(back_populates="owner")
 
 
@@ -20,8 +21,8 @@ class Project(SQLModel, table=True):
     name: str
     nav_title: str
     user_id: Optional[int] = Field(default=None, foreign_key="user.id")  # None => legacy/unassigned
-    created_at: datetime = Field(default_factory=datetime.now)
-    updated_at: datetime = Field(default_factory=datetime.now)
+    created_at: NaiveDatetime = Field(default_factory=datetime.now)
+    updated_at: NaiveDatetime = Field(default_factory=datetime.now)
 
     owner: Optional[User] = Relationship(back_populates="projects")
     artifacts: List["Artifact"] = Relationship(back_populates="project")
@@ -33,7 +34,7 @@ class Artifact(SQLModel, table=True):
     kind: str
     path: str
     sha256: str
-    created_at: datetime = Field(default_factory=datetime.now)
+    created_at: NaiveDatetime = Field(default_factory=datetime.now)
 
     project: Project = Relationship(back_populates="artifacts")
 

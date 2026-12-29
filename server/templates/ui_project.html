@@ -573,9 +573,8 @@ document.querySelector("#pushBtn").addEventListener("click", async () => {
     return;
   }
 
-  const body = { repo };
-  if (token)  body.token         = token;
-  if (folder) body.target_folder = folder;
+  const body = { repo, target_folder: folder };
+  if (token) body.token = token;
 
   setStatus(status, "⏳ Pushing files to GitHub…", "loading");
   btn.classList.add("btn-busy");
@@ -608,7 +607,6 @@ document.querySelector("#pushBtn").addEventListener("click", async () => {
   } finally {
     btn.classList.remove("btn-busy");
   }
-});
 });
 </script>
 {% endblock %}

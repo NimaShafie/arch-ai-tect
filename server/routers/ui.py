@@ -92,6 +92,7 @@ def ui_home(request: Request, session=Depends(get_session)):
     ).all()
 
     return templates.TemplateResponse(
+        request,
         "ui.html",
         {
             "request": request,
@@ -130,6 +131,7 @@ def ui_project(slug: str, request: Request, session=Depends(get_session)):
     docs_urls = build_nav()
 
     return templates.TemplateResponse(
+        request,
         "ui_project.html",
         {
             "request": request,

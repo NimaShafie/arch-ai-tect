@@ -88,7 +88,9 @@ logs/
 # Hugging Face caches
 ~/.cache/huggingface/
 **/huggingface/
-scripts/disney_ai_plus_deploy
+# Deploy keys (never commit)
+scripts/*_deploy
+scripts/*_deploy.pub
 
 # build + runtime
 site/

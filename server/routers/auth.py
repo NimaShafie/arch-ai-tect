@@ -52,7 +52,7 @@ def ctx(request: Request, **extra):
 
 @router.get("/auth", response_class=HTMLResponse, include_in_schema=False)
 def auth_tabs(request: Request):
-    return templates.TemplateResponse("auth.html", ctx(request, title="Account"))
+    return templates.TemplateResponse(request, "auth.html", ctx(request, title="Account"))
 
 @router.post("/auth/register", response_class=HTMLResponse, include_in_schema=False)
 def register(request: Request, email: str = Form(...), password: str = Form(...), display_name: str = Form(...)):
@@ -60,13 +60,14 @@ def register(request: Request, email: str = Form(...), password: str = Form(...)
     key = _rate_key(request, email)
     if _is_rate_limited(key):
         return templates.TemplateResponse(
+            request,
             "auth.html",
             ctx(request, title="Account", register_error="Too many attempts. Please wait a few minutes and try again."),
             status_code=429,
         )
     with get_session() as s:
         if s.query(User).filter(User.email == email).first():
-            return templates.TemplateResponse("auth.html", ctx(request, title="Account", register_error="Email already registered."), status_code=400)
+            return templates.TemplateResponse(request, "auth.html", ctx(request, title="Account", register_error="Email already registered."), status_code=400)
         u = User(email=email, password_hash=bcrypt.hash(password), display_name=display_name.strip())
         s.add(u); s.commit(); s.refresh(u)
     resp = RedirectResponse("/", status_code=303)
@@ -79,6 +80,7 @@ def login(request: Request, email: str = Form(...), password: str = Form(...)):
     key = _rate_key(request, email)
     if _is_rate_limited(key):
         return templates.TemplateResponse(
+            request,
             "auth.html",
             ctx(request, title="Account", login_error="Too many attempts. Please wait a few minutes and try again."),
             status_code=429,
@@ -87,7 +89,7 @@ def login(request: Request, email: str = Form(...), password: str = Form(...)):
         u = s.query(User).filter(User.email == email).first()
         if not u or not bcrypt.verify(password, u.password_hash):
             _record_failure(key)
-            return templates.TemplateResponse("auth.html", ctx(request, title="Account", login_error="Invalid credentials."), status_code=400)
+            return templates.TemplateResponse(request, "auth.html", ctx(request, title="Account", login_error="Invalid credentials."), status_code=400)
     _clear_failures(key)
     resp = RedirectResponse("/", status_code=303)
     set_user(resp, u.id)

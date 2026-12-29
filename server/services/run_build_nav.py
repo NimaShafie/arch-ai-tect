@@ -673,7 +673,7 @@ def build_pipeline_diagram_markdown(
     alt_label = f"{section_title} diagram"
 
     if image_rel_path is not None:
-        # Preferred: local PNG inside the Disney repo
+        # Preferred: local PNG inside the target repo
         out.append(f"![{alt_label}]({image_rel_path.as_posix()})")
         out.append("")
     elif png_url:
@@ -722,6 +722,11 @@ def _read_without_leading_title(path: Path) -> str:
 
     text = _normalize_internal_headings(text)
     return text
+
+
+# Opens the push form appended to each project's index.md. The export cuts the
+# page here so the form and its script don't end up in the target repo.
+PUSH_FORM_START = '<div style="margin-top:28px; padding:24px 28px;'
 
 
 def build_project_indexes() -> None:
@@ -809,7 +814,7 @@ def build_project_indexes() -> None:
 
         # Inline Push to Repository form
         push_html = (
-            '<div style="margin-top:28px; padding:24px 28px;'
+            f'{PUSH_FORM_START}'
             ' border:1px solid #e2e8f0; border-radius:10px; background:#f8fafc;">'
             '<h3 style="margin:0 0 6px; font-size:1.05rem; font-weight:700; color:#0f172a;">'
             '4. Push to Repository</h3>'
@@ -904,9 +909,8 @@ async function awPushToGitHub(slug) {{
     return;
   }}
 
-  var body = {{repo: repo}};
-  if (token)  body.token         = token;
-  if (folder) body.target_folder = folder;
+  var body = {{repo: repo, target_folder: folder}};
+  if (token) body.token = token;
 
   if (btn) btn.disabled = true;
   awPushStatus(statusEl, '\\u23f3 Pushing files to GitHub\\u2026', 'loading');

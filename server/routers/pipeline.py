@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 from typing import Optional
+from urllib.parse import quote
 
 from fastapi import APIRouter, Body, Depends, HTTPException, Request
 from pydantic import BaseModel
@@ -18,88 +19,77 @@ from server.core.secrets import encrypt_secret, decrypt_secret
 from server.services.run_build_nav import (
     PROJECTS_ROOT,
     DIAGRAM_FILES,
+    PUSH_FORM_START,
     WORKBENCH_BASE,
     _read_without_leading_title,
     build_pipeline_diagram_markdown,
 )
-from server.services.vcs_push import push_files, normalise_provider, VcsPushError
+from server.services.vcs_push import (
+    push_files,
+    normalise_provider,
+    resolve_repo,
+    VcsPushError,
+)
 
 router = APIRouter(prefix="/api/projects", tags=["pipeline"])
 
+PACKAGE_FILES = ("spec.md", "srs.md", "reference-arch.md", "implementation-guide.md")
+
 
 class PipelineRequest(BaseModel):
-    repo: Optional[str] = None       # "owner/repo" or "group/project"
+    repo: Optional[str] = None       # "owner/repo", "group/project" or full URL
     token: Optional[str] = None      # provider access token with write permission
     provider: Optional[str] = None   # github | gitlab | bitbucket
     host: Optional[str] = None        # API host for self-hosted instances
     branch: Optional[str] = None      # target branch (defaults to repo default)
+    # Folder inside the repo. Omitted => last saved folder; blank => project slug.
+    target_folder: Optional[str] = None
 
 
-def _build_pipeline_files(slug: str) -> dict[str, str]:
+def _clean_folder(raw: Optional[str], slug: str) -> str:
+    """Return a safe repo-relative folder, falling back to the project slug."""
+    folder = (raw or "").strip().strip("/")
+    if not folder:
+        return slug
+    if (
+        "\\" in folder
+        or not folder.isprintable()
+        or any(p.strip() in ("", ".", "..") or p.lower() == ".git" for p in folder.split("/"))
+    ):
+        raise HTTPException(
+            status_code=400,
+            detail="target_folder must be a plain folder path inside the repo (no '..')",
+        )
+    return folder
+
+
+def _build_pipeline_files(slug: str, folder: str) -> dict[str, str]:
     """
     Build all markdown file contents in memory for the pipeline export.
+    Every file is placed under `folder`.
     Returns {repo_relative_path: file_content_string}.
     """
     project_dir = PROJECTS_ROOT / slug
     if not project_dir.exists():
         raise HTTPException(status_code=404, detail="Unknown project slug")
 
-    index_path = project_dir / "index.md"
-    if not index_path.exists():
-        raise HTTPException(
-            status_code=500,
-            detail="Project index.md not found; generate diagrams first.",
-        )
-
     files: dict[str, str] = {}
-
-    # --- Architecture file: extract the Package section from index.md ---
-    index_text = index_path.read_text(encoding="utf-8")
-    pkg_marker = "\n### Package"
-    diag_marker = "\n### Diagrams"
-    pkg_pos = index_text.find(pkg_marker)
-    diag_pos = index_text.find(diag_marker)
-
-    if pkg_pos == -1:
-        raise HTTPException(
-            status_code=500,
-            detail="Could not locate '### Package' section in project index.md",
-        )
-
-    arch_body = (
-        index_text[pkg_pos:diag_pos].strip()
-        if diag_pos > pkg_pos
-        else index_text[pkg_pos:].strip()
+    footer = (
+        "\n\n---\n\n"
+        f"_Source: generated from [ArchAiTect Workbench]({WORKBENCH_BASE}/projects/{slug}/)_\n"
     )
 
-    # Strip trailing footer lines
-    arch_lines = arch_body.splitlines()
-    while arch_lines and not arch_lines[-1].strip():
-        arch_lines.pop()
-    if arch_lines and arch_lines[-1].lstrip().startswith("_Source:"):
-        arch_lines.pop()
-    while arch_lines and arch_lines[-1].strip() == "---":
-        arch_lines.pop()
-    arch_body_clean = "\n".join(arch_lines).rstrip()
-
-    title = slug.replace("-", " ").title()
-    for line in index_text.splitlines():
-        if line.startswith("## "):
-            title = line[3:].strip()
-            break
-
-    arch_content = "\n".join([
-        f"# Architecture \u2013 {title}",
-        "",
-        arch_body_clean,
-        "",
-        "---",
-        "",
-        f"_Source: generated from [ArchAiTect Workbench]({WORKBENCH_BASE}/projects/{slug}/)_",
-        "",
-    ]).rstrip() + "\n"
-
-    files[f"docs/architecture/{slug}.md"] = arch_content
+    # --- Project index and package docs ---
+    docs = [("index.md", "README.md")]
+    docs += [(f"package/{name}", f"package/{name}") for name in PACKAGE_FILES]
+    for src, dest in docs:
+        src_path = project_dir / src
+        if not src_path.exists():
+            continue
+        content = src_path.read_text(encoding="utf-8").split(PUSH_FORM_START)[0].strip()
+        content = content.removesuffix("\n---").rstrip()
+        if content:
+            files[f"{folder}/{dest}"] = content + footer
 
     # --- Diagram files: one markdown file per diagram type ---
     diagrams_src_root = project_dir / "diagrams"
@@ -126,8 +116,13 @@ def _build_pipeline_files(slug: str) -> dict[str, str]:
         rendered = build_pipeline_diagram_markdown(
             body_clean, section_title, slug, image_rel_path=None,
         )
-        files[f"docs/diagrams/{slug}/{filename}"] = rendered.rstrip() + "\n"
+        files[f"{folder}/diagrams/{filename}"] = rendered.rstrip() + "\n"
 
+    if not files:
+        raise HTTPException(
+            status_code=400,
+            detail="No generated files found. Save a brief and generate diagrams first.",
+        )
     return files
 
 
@@ -155,11 +150,17 @@ async def _do_pipeline(slug: str, req: PipelineRequest, session) -> dict:
         stored_tok = _stored(session, slug, "github_token")
         token = decrypt_secret(stored_tok) if stored_tok else None
 
-    # Provider/host/branch: request > stored > global default.
+    # Provider/host/branch: request > stored > global default. A saved or global
+    # host only applies to the provider it was set for.
+    stored_provider = _stored(session, slug, "vcs_provider")
     provider = normalise_provider(
-        req.provider or _stored(session, slug, "vcs_provider") or config.GIT_PROVIDER
+        req.provider or stored_provider or config.GIT_PROVIDER
     )
-    host = req.host or _stored(session, slug, "vcs_host") or config.GIT_HOST or None
+    host = req.host or None
+    if not host and provider == stored_provider:
+        host = _stored(session, slug, "vcs_host") or None
+    if not host and provider == normalise_provider(config.GIT_PROVIDER):
+        host = config.GIT_HOST or None
     branch = req.branch or _stored(session, slug, "vcs_branch") or None
 
     if not repo or not token:
@@ -171,24 +172,35 @@ async def _do_pipeline(slug: str, req: PipelineRequest, session) -> dict:
             ),
         )
 
-    if "/" not in repo:
+    try:
+        repo, provider, host = resolve_repo(repo, provider, host)
+    except VcsPushError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+    # A saved token belongs to the provider it was saved for.
+    if not req.token and stored_provider and provider != stored_provider:
         raise HTTPException(
             status_code=400,
-            detail="repo must be in 'owner/repo' format (e.g. my-org/my-repo)",
+            detail=f"The saved token is for {stored_provider}. Enter a {provider} token.",
         )
+
+    folder = _clean_folder(
+        _stored(session, slug, "github_folder")
+        if req.target_folder is None
+        else req.target_folder,
+        slug,
+    )
+    files = _build_pipeline_files(slug, folder)
 
     # Persist config so future calls can omit it (token encrypted at rest).
     _persist(session, slug, "github_repo", repo)
     _persist(session, slug, "github_token", encrypt_secret(token))
     _persist(session, slug, "vcs_provider", provider)
-    if host:
-        _persist(session, slug, "vcs_host", host)
+    _persist(session, slug, "vcs_host", host or "")
+    _persist(session, slug, "github_folder", folder)
     if branch:
         _persist(session, slug, "vcs_branch", branch)
     session.commit()
-
-    # Build all file contents in memory
-    files = _build_pipeline_files(slug)
 
     # Push via the provider API (no local git required)
     try:
@@ -208,12 +220,24 @@ async def _do_pipeline(slug: str, req: PipelineRequest, session) -> dict:
         "ok": True,
         "project": slug,
         "provider": provider,
+        "target_folder": folder,
         "files_pushed": result["files_pushed"],
         "commit": result["commit_sha_short"],
         "commit_url": result["commit_url"],
         "repo_url": result["repo_url"],
-        "repo_tree_url": result["repo_tree_url"],
+        "repo_tree_url": f"{result['repo_tree_url']}/{quote(folder)}",
         "branch": result["branch"],
+    }
+
+
+@router.get("/{slug}/pipeline/config")
+async def get_pipeline_config(slug: str, request: Request, session=Depends(get_session)):
+    """Saved push settings for the form. Says whether a token exists, never its value."""
+    get_project_or_404(slug, current_user(request), request=request)
+    return {
+        "repo": _stored(session, slug, "github_repo") or "",
+        "folder": _stored(session, slug, "github_folder") or slug,
+        "token_saved": bool(_stored(session, slug, "github_token")),
     }
 
 
@@ -225,24 +249,14 @@ async def send_to_pipeline(
     session=Depends(get_session),
 ):
     """
-    Export the latest architecture + diagrams for a project to a GitHub
-    repository via the GitHub API.
+    Export the latest architecture + diagrams for a project to its configured
+    repository via the provider's API.
 
     Accepts optional JSON body:
-        { "repo": "owner/repo", "token": "ghp_..." }
+        { "repo": "owner/repo", "token": "ghp_...", "target_folder": "docs/my-app" }
 
     If omitted, falls back to the per-project stored configuration.
-    The provided repo/token are saved for future calls.
+    The provided values are saved for future calls.
     """
     get_project_or_404(slug, current_user(request), request=request)
     return await _do_pipeline(slug, req or PipelineRequest(), session)
-
-
-@router.get("/{slug}/pipeline")
-async def send_to_pipeline_get(slug: str, request: Request, session=Depends(get_session)):
-    """
-    GET variant — uses stored per-project GitHub config only.
-    Useful for testing or direct browser navigation.
-    """
-    get_project_or_404(slug, current_user(request), request=request)
-    return await _do_pipeline(slug, PipelineRequest(), session)

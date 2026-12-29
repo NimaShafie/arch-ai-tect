@@ -174,20 +174,25 @@
       }
 
       if (data && data.ok) {
-        const files = []
-          .concat(data.architecture_file || [])
-          .concat(data.diagram_files || []);
+        const files = data.files_pushed || [];
 
         const commitShort = data.commit || "";
         const commitUrl = data.commit_url || "";
 
-        const changedText = data.changed
-          ? "Changes were committed and pushed to the Disney AI+ repo."
-          : "No content changed, but the pipeline still recorded this run.";
-
         let html = "<p><strong>Pipeline run completed successfully.</strong></p>";
 
-        html += "<p>" + escapeHtml(changedText) + "</p>";
+        html += "<p>Changes were committed and pushed to ";
+        if (data.repo_url) {
+          html +=
+            '<a href="' +
+            encodeAttr(data.repo_url) +
+            '" target="_blank" rel="noopener">' +
+            escapeHtml(data.repo_url) +
+            "</a>";
+        } else {
+          html += "the target repository";
+        }
+        html += ".</p>";
 
         if (commitShort || commitUrl) {
           html += "<p>Commit: ";
@@ -216,7 +221,7 @@
         }
 
         html +=
-          "<p style='margin-top:8px; font-size:12px; color:#555;'>You can confirm the push in the target GitHub repository.</p>";
+          "<p style='margin-top:8px; font-size:12px; color:#555;'>You can confirm the push in the target repository.</p>";
 
         updatePipelineModal(html);
       } else {
