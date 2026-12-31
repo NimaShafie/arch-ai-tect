@@ -37,7 +37,7 @@ services:
     networks: [proxy]
 
   openwebui:
-    image: ghcr.io/open-webui/open-webui:main
+    image: ghcr.io/open-webui/open-webui:v0.14.3
     container_name: openwebui
     restart: unless-stopped
     depends_on:
@@ -52,10 +52,16 @@ services:
       - ENABLE_MULTI_USER=true
       - DEFAULT_MODELS=qwen2.5:3b
       - OLLAMA_KEEP_ALIVE=1h
-      - WEBUI_AUTH_TRUSTED_NAME_HEADER=cf-access-authenticated-user-email
-      - WEBUI_AUTH_TRUSTED_EMAIL_HEADER=cf-access-authenticated-user-email
       - DEFAULT_USER_ROLE=user
       - ENABLE_PERSISTENT_CONFIG=True
+      # Trusted-header SSO. Blank by default so Open WebUI uses normal local
+      # login when opened directly on localhost. Setting these puts it in
+      # trusted-header mode, where it rejects any request missing the header
+      # ("Your provider has not provided a trusted header"). Only enable when an
+      # auth proxy (e.g. the Cloudflare tunnel) injects the identity header —
+      # set WEBUI_AUTH_TRUSTED_HEADER in compose/.env.
+      - WEBUI_AUTH_TRUSTED_NAME_HEADER=${WEBUI_AUTH_TRUSTED_HEADER:-}
+      - WEBUI_AUTH_TRUSTED_EMAIL_HEADER=${WEBUI_AUTH_TRUSTED_HEADER:-}
     ports: ["${OPENWEBUI_PORT:-3001}:8080"]
     volumes:
       - openwebui_data:/app/backend/data
@@ -108,7 +114,7 @@ services:
     networks: [proxy]
 
   kroki:
-    image: yuzutech/kroki:latest
+    image: yuzutech/kroki:0.38.0
     container_name: kroki
     restart: unless-stopped
     # Publish on host 8001 so KROKI_URL=http://localhost:8001 is browsable and
@@ -118,7 +124,7 @@ services:
     networks: [proxy]
 
   plantuml:
-    image: plantuml/plantuml-server:jetty
+    image: plantuml/plantuml-server:jetty-v1.2026.10
     container_name: plantuml
     restart: unless-stopped
     # Expose PlantUML on the host (default 8080) so diagram links and
