@@ -2,8 +2,6 @@
 
 from pathlib import Path
 import shutil
-import subprocess
-import sys
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
@@ -22,58 +20,21 @@ router = APIRouter(tags=["ui"])
 
 # Base path to docs/ so we can clean up per-project folders on delete
 DOCS_ROOT = Path(__file__).resolve().parents[2] / "docs"
-REPO_ROOT = DOCS_ROOT.parent
 
 
 def _trigger_docs_refresh() -> None:
     """
     Best-effort: keep MkDocs in sync with project changes.
 
-    1) Run the same nav/index builder you call manually:
-           python -m server.services.run_build_nav
-
-    2) Restart the 'docs' container so MkDocs picks up the changes:
-           docker compose -f compose/docker-compose.yml restart docs
-
-    Any errors are swallowed so project create/delete flows never break.
+    Delegates to the background docs builder, which regenerates the nav +
+    per-project index pages, rebuilds the static site the app serves at
+    /docs-site (when no external DOCS_BASE is set), and nudges the compose
+    'docs' container otherwise. It runs on a daemon thread so create/delete
+    return immediately, coalesces rapid bursts, and swallows every error.
     """
-    # Step 1: rebuild nav + combined project index pages
-    try:
-        subprocess.run(
-            [
-                sys.executable,
-                "-m",
-                "server.services.run_build_nav",
-            ],
-            cwd=str(REPO_ROOT),
-            check=True,
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-        )
-    except Exception:
-        # You can still run this manually if something goes wrong.
-        pass
+    from server.services.docs_build import schedule_refresh
 
-    # Step 2: restart docs container (same as your manual fix)
-    try:
-        subprocess.run(
-            [
-                "docker",
-                "compose",
-                "-f",
-                "compose/docker-compose.yml",
-                "restart",
-                "docs",
-            ],
-            cwd=str(REPO_ROOT),
-            check=True,
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-        )
-    except Exception:
-        # If Docker is unavailable or restart fails, ignore it.
-        # Worst case: you fall back to your manual restart.
-        pass
+    schedule_refresh()
 
 
 # ---------------------------------------------------------------------
