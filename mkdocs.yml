@@ -27,7 +27,13 @@ plugins:
 - search
 - macros
 - kroki:
-    ServerURL: !ENV [KROKI_SERVER_URL, "http://kroki:8000"]
+    # NOTE: the option key is `server_url` (snake_case); the old `ServerURL`
+    # was silently ignored, so the plugin's public default was always used.
+    # This URL is baked into diagram <img> tags, so it must be reachable FROM
+    # THE BROWSER. Defaults to the public kroki.io so diagrams render with zero
+    # setup; set KROKI_SERVER_URL to your self-hosted kroki (e.g.
+    # http://localhost:8001 with the bundled stack) to keep diagrams private.
+    server_url: !ENV [KROKI_SERVER_URL, "https://kroki.io"]
 - exclude:
     glob:
     - package/**

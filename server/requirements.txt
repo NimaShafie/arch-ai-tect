@@ -17,3 +17,5 @@ bcrypt==4.3.0
 httpx==0.29.0
 # Used to encrypt stored secrets (e.g. GitHub PATs) at rest.
 cryptography==50.0.0
+# Loads a repo-root .env for bare `uvicorn` runs (compose/direnv set env directly).
+python-dotenv==1.1.1

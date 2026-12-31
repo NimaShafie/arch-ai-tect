@@ -3,6 +3,17 @@
 import os
 from pathlib import Path
 
+# Load a repo-root .env (if present) so a bare `uvicorn server.app:app` run picks
+# up the same configuration as docker-compose/direnv without manual exports.
+# override=False means real environment variables (e.g. those compose injects)
+# always win over the file, and a missing .env is simply a no-op.
+try:
+    from dotenv import load_dotenv
+
+    load_dotenv(Path(__file__).resolve().parents[2] / ".env", override=False)
+except ModuleNotFoundError:  # python-dotenv is a convenience, not a hard dep
+    pass
+
 # Deployment environment. Anything other than a dev value is treated as
 # production for the purpose of security defaults.
 APP_ENV = os.getenv("APP_ENV", "dev").strip().lower()
@@ -108,9 +119,16 @@ DEFAULT_LLM_MODEL = LLM_MODEL
 # base when the backend is itself browsable (e.g. OpenWebUI).
 OPENWEBUI_PUBLIC_URL = _clean_base(os.getenv("OPENWEBUI_PUBLIC_URL", "")) or LLM_API_BASE
 
-# Public PlantUML server used to render diagram links in the docs.
-# Empty => diagram image links are omitted rather than pointing at a dead host.
+# Public PlantUML server used to render diagram links in the docs AND shown as a
+# nav link. Empty => diagram image links are omitted and the nav pill is hidden,
+# rather than pointing at a dead host.
 PLANTUML_SERVER_BASE = _clean_base(os.getenv("PLANTUML_SERVER_BASE", ""))
+
+# Public (browser-reachable) Kroki URL shown as a nav link. This is the host
+# where you can open Kroki directly; empty => the nav pill is hidden. Note this
+# is distinct from KROKI_SERVER_URL (consumed by mkdocs.yml), which is the URL
+# baked into rendered diagram <img> tags — see mkdocs.yml and .env.example.
+KROKI_URL = _clean_base(os.getenv("KROKI_URL", ""))
 
 # Branding shown in the UI chrome. Fully optional.
 BRAND_NAME = os.getenv("BRAND_NAME", "ArchAiTect Workbench").strip()

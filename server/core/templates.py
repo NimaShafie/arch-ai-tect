@@ -22,4 +22,7 @@ templates.env.globals.update(
     # present, else blank so docs links are hidden instead of looping home.
     DOCS_BASE=config.DOCS_BASE_EFFECTIVE,
     OPENWEBUI_PUBLIC_URL=config.OPENWEBUI_PUBLIC_URL,
+    # Diagram/render services, shown as nav pills when configured.
+    PLANTUML_SERVER_BASE=config.PLANTUML_SERVER_BASE,
+    KROKI_URL=config.KROKI_URL,
 )

@@ -97,7 +97,11 @@ services:
       - OPENWEBUI_PUBLIC_URL
       - PLANTUML_SERVER_BASE
       - KROKI_URL
-      - KROKI_SERVER_URL
+      # Render diagrams against the bundled self-hosted kroki (published on host
+      # 8001) by default, so diagrams stay off the public kroki.io. Browsers hit
+      # this URL directly, so override with your public kroki host behind a
+      # tunnel/reverse-proxy where "localhost" won't resolve for remote users.
+      - KROKI_SERVER_URL=${KROKI_SERVER_URL:-http://localhost:8001}
     volumes:
       - ../:/work:rw
       - docs_cache:/var/mkdocs/cache
@@ -107,6 +111,10 @@ services:
     image: yuzutech/kroki:latest
     container_name: kroki
     restart: unless-stopped
+    # Publish on host 8001 so KROKI_URL=http://localhost:8001 is browsable and
+    # rendered diagram <img> URLs (KROKI_SERVER_URL) resolve from the browser.
+    ports:
+      - "${KROKI_PORT:-8001}:8000"
     networks: [proxy]
 
   plantuml:

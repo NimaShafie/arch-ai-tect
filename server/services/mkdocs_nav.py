@@ -69,7 +69,7 @@ def _render_projects_index(projects: List[Project]) -> str:
     # correctly whether the site is served at an origin root (DOCS_BASE) or under
     # a sub-path such as the app's own /docs-site mount.
     jump_list = "\n".join(
-        f"- [{p.name}]({p.slug}/)"
+        f"- [{p.name}]({p.slug}/index.md)"
         for p in projects
     )
 
@@ -126,7 +126,7 @@ def _render_projects_index(projects: List[Project]) -> str:
         # Relative links (see jump_list note) — resolved against this page's
         # own directory, so they survive a sub-path mount like /docs-site.
         section_md = (
-            f"## [{title}]({slug}/)\n\n"
+            f"## [{title}]({slug}/index.md)\n\n"
             f"**Created:** {created}  \n"
             f"**Slug:** `{slug}`  \n"
             f"**Summary:** Architecture workspace managed by the {config.BRAND_NAME}.\n\n"
