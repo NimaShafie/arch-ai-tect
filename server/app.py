@@ -67,6 +67,19 @@ def create_app() -> FastAPI:
     # NEW: serve /assets/* from server/static so /assets/favicon.svg works
     app.mount("/assets", StaticFiles(directory="server/static"), name="assets")
 
+    # Serve the Workbench's own built MkDocs site (mkdocs build => ./site) so a
+    # single-process local run has somewhere real for the "View docs site" and
+    # per-project doc links to go, instead of looping back to the UI. Only when
+    # the site has actually been built and no external DOCS_BASE overrides it.
+    # Can't use "/docs" — that's FastAPI's Swagger UI.
+    if config.BUILT_DOCS_AVAILABLE and not config.DOCS_BASE:
+        site_dir = Path(__file__).resolve().parents[1] / "site"
+        app.mount(
+            config.LOCAL_DOCS_MOUNT,
+            StaticFiles(directory=str(site_dir), html=True),
+            name="docs-site",
+        )
+
     # Routers (keep existing behavior)
     app.include_router(api.router)
     app.include_router(auth.router)

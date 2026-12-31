@@ -18,6 +18,8 @@ templates.env.globals.update(
     # Dynamic so the copyright year never goes stale.
     CURRENT_YEAR=datetime.now(timezone.utc).year,
     WORKBENCH_BASE=config.WORKBENCH_BASE,
-    DOCS_BASE=config.DOCS_BASE,
+    # Effective base: explicit DOCS_BASE, else the app's own built site when
+    # present, else blank so docs links are hidden instead of looping home.
+    DOCS_BASE=config.DOCS_BASE_EFFECTIVE,
     OPENWEBUI_PUBLIC_URL=config.OPENWEBUI_PUBLIC_URL,
 )

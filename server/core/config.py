@@ -1,6 +1,7 @@
 # server/core/config.py
 
 import os
+from pathlib import Path
 
 # Deployment environment. Anything other than a dev value is treated as
 # production for the purpose of security defaults.
@@ -64,6 +65,24 @@ DOCS_BASE = _clean_base(os.getenv("DOCS_BASE", ""))
 # Public base URL of THIS Workbench instance (used in generated "source" links
 # and by the docs site to call the API). Empty => same origin / relative.
 WORKBENCH_BASE = _clean_base(os.getenv("WORKBENCH_BASE", ""))
+
+# Path under THIS app where the Workbench serves its own copy of the built
+# MkDocs site when no external DOCS_BASE is configured. This lets a
+# single-process local run ("just start the API") link to real docs instead of
+# looping back to itself. Cannot be "/docs" — that's FastAPI's Swagger UI.
+LOCAL_DOCS_MOUNT = "/docs-site"
+
+# Root of the built MkDocs output (`mkdocs build` => ./site). Detected once at
+# import so the app and templates can tell whether a same-origin docs link is
+# actually live, rather than rendering a link that 404s or loops home.
+_SITE_DIR = Path(__file__).resolve().parents[2] / "site"
+BUILT_DOCS_AVAILABLE = (_SITE_DIR / "index.html").is_file()
+
+# Effective base every docs link should use. An explicit DOCS_BASE always wins
+# (split-host / tunnel deployments). Otherwise fall back to the locally-served
+# build when present; failing that stay blank so links are hidden rather than
+# looping back into the Workbench home page.
+DOCS_BASE_EFFECTIVE = DOCS_BASE or (LOCAL_DOCS_MOUNT if BUILT_DOCS_AVAILABLE else "")
 
 # ---------------------------------------------------------------------------
 # LLM backend (OpenAI-compatible chat-completions API)

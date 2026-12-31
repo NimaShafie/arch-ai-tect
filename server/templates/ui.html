@@ -81,9 +81,15 @@
         </p>
 
         <div style="margin-top:18px;">
+          {% if DOCS_BASE %}
           <a href="{{ DOCS_BASE }}/" target="_blank" class="btn">
             View docs site
           </a>
+          {% else %}
+          <span class="muted" style="font-size:12px;">
+            Docs site not built yet — run <code>mkdocs build</code> (or set <code>DOCS_BASE</code>) to enable it.
+          </span>
+          {% endif %}
         </div>
       </div>
 

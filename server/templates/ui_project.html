@@ -64,7 +64,9 @@
   <div style="margin-bottom:20px;">
     <h1 class="h1" style="margin-bottom:4px;">{{ project.name }}</h1>
     <p class="muted" style="margin-bottom:16px;">Project workspace for {{ project.slug }}</p>
-    <!-- Docs pill nav → config-driven MkDocs host ({{ DOCS_BASE or 'relative' }}) -->
+    <!-- Docs pill nav → config-driven MkDocs host ({{ DOCS_BASE or 'relative' }}).
+         Hidden until a docs site exists so the pills never 404 / loop home. -->
+    {% if DOCS_BASE %}
     <div style="display:flex; flex-wrap:wrap; gap:8px;">
       <a href="{{ DOCS_BASE }}/projects/{{ project.slug }}/"
          target="_blank" class="btn pill">Project Docs Home</a>
@@ -79,6 +81,11 @@
       <a href="{{ DOCS_BASE }}/projects/{{ project.slug }}/diagrams/"
          target="_blank" class="btn pill">Diagrams</a>
     </div>
+    {% else %}
+    <p class="muted" style="font-size:12px;">
+      Docs site not built yet — run <code>mkdocs build</code> (or set <code>DOCS_BASE</code>) to enable the doc links.
+    </p>
+    {% endif %}
   </div>
   <!-- Mini tutorial / workflow helper -->
   <section class="card" style="margin-bottom:20px;">
@@ -268,6 +275,7 @@
           <p class="muted" style="margin-bottom:14px;">
             Browse generated documentation and diagrams rendered via MkDocs and PlantUML/Kroki.
           </p>
+          {% if DOCS_BASE %}
           <a
             href="{{ DOCS_BASE }}/projects/{{ project.slug }}/"
             target="_blank"
@@ -276,6 +284,11 @@
           >
             View Documentation
           </a>
+          {% else %}
+          <p class="muted" style="font-size:12px; margin:0;">
+            Docs site not built yet — run <code>mkdocs build</code> (or set <code>DOCS_BASE</code>) to view rendered output.
+          </p>
+          {% endif %}
         </div>
       </section>
 
