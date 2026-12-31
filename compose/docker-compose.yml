@@ -24,13 +24,21 @@ services:
     container_name: ollama-init
     depends_on:
       ollama:
-        condition: service_started
+        # Wait until the server is actually accepting requests, not just
+        # started — otherwise `ollama pull` races it and fails.
+        condition: service_healthy
+    # The ollama CLI talks to a server; point it at the `ollama` service so the
+    # pull lands in the shared model volume. Without this it targets this
+    # container's own (nonexistent) server, silently pulls nothing, and leaves
+    # Open WebUI with no model.
+    environment:
+      - OLLAMA_HOST=http://ollama:11434
     volumes:
       - ollama_models:/root/.ollama
     entrypoint: ["/bin/sh","-lc"]
     command: |
       set -e
-      ollama pull qwen2.5:3b || true
+      ollama pull qwen2.5:3b
       ollama rm qwen3:8b || true
       echo "Model setup complete."
     restart: "no"
