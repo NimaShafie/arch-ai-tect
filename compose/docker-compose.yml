@@ -121,9 +121,11 @@ services:
     image: plantuml/plantuml-server:jetty
     container_name: plantuml
     restart: unless-stopped
-    # Expose PlantUML on host 8080 so PIPELINE_PLANTUML_BASE=http://127.0.0.1:8080 works
+    # Expose PlantUML on the host (default 8080) so diagram links and
+    # PIPELINE_PLANTUML_BASE=http://127.0.0.1:8080 work. Configurable like the
+    # other services via PLANTUML_PORT.
     ports:
-      - "8080:8080"
+      - "${PLANTUML_PORT:-8080}:8080"
     networks: [proxy]
 
   webhook:
