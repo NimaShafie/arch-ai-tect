@@ -26,19 +26,42 @@ Using a combination of local and agentic AI tools, ArchAItect generates key soft
 
 > “Think. Design. Generate. Deliver.” — ArchAItect
 
-## Quick start (local)
+## Quick start
+
+**Fastest — one container, no clone (≈60s):**
 
 ```bash
-cp .env.example .env            # optional — sensible localhost defaults otherwise
-pip install -r server/requirements.txt
-uvicorn server.app:app --reload # http://localhost:8000
+docker run -p 8000:8000 -v workbench_data:/app/data \
+  ghcr.io/nimashafie/arch-ai-tect:latest          # http://localhost:8000
 ```
 
-Or the full stack (Workbench + Ollama + OpenWebUI + docs + diagram servers):
+The image ships with `AW_SEED_DEMO=1`, so it boots with a sample project already
+in place — you see the full brief → docs → diagrams → push flow immediately. No
+AI key required (add one later to enable AI drafting; see below).
+
+**From source:**
+
+```bash
+cp .env.example .env             # optional — sensible localhost defaults otherwise
+pip install -r server/requirements.txt
+make seed-demo                   # optional — create the sample project
+uvicorn server.app:app --reload  # http://localhost:8000
+```
+
+**Full stack (Workbench + Ollama + OpenWebUI + docs + diagram servers):**
 
 ```bash
 cd compose && docker compose up -d
 ```
+
+### No LLM? It still works.
+
+AI drafting is optional. Without an LLM configured you author the requirements
+brief by hand (the UI loads a starter template) and everything downstream —
+package docs, diagrams, and repo push — works the same. To turn on AI drafting,
+point `LLM_API_BASE` at **any OpenAI-compatible endpoint** (OpenWebUI, Ollama,
+OpenAI, OpenRouter, vLLM, LM Studio). See [`.env.example`](.env.example) for
+copy-paste examples.
 
 ## Dropping it into your environment
 

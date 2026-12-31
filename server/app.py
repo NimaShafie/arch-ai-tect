@@ -1,5 +1,6 @@
 # server/app.py
 
+import os
 from pathlib import Path
 
 from fastapi import FastAPI
@@ -44,6 +45,17 @@ def create_app() -> FastAPI:
 
     # Initialize DB (safe to call once at startup)
     init_db()
+
+    # Optional: seed a sample project on first boot so a fresh instance isn't
+    # empty. Opt-in via AW_SEED_DEMO=1; never fails startup if seeding can't run.
+    if os.getenv("AW_SEED_DEMO", "").strip().lower() in ("1", "true", "yes", "on"):
+        try:
+            from server.services.seed import seed_demo_project
+
+            if seed_demo_project():
+                print("[app] Seeded demo project (AW_SEED_DEMO).")
+        except Exception as exc:  # pragma: no cover - best-effort convenience
+            print(f"[app] Demo seed skipped: {exc}")
 
     app.templates = templates
 

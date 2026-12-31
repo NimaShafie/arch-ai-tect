@@ -53,6 +53,7 @@ help:
 	@echo "  proj-brief     Post brief JSON file: make proj-brief S='slug' F='path/to/brief.json'"
 	@echo "  proj-choices   Set diagram/dialect choices: make proj-choices S='slug' TYPES='a,b' DIALECTS='x,y'"
 	@echo "  proj-generate  Generate artifacts for project: make proj-generate S='slug' REFINE=1"
+	@echo "  seed-demo      Create a sample project so a fresh instance isn't empty"
 	@echo "  kit/serve/...  Docker compose helpers (unchanged)"
 
 # --- Python env & deps --------------------------------------------------------
@@ -71,6 +72,10 @@ api-stop:
 	@pkill -f "uvicorn .*$(API_APP).*$(API_PORT)" || true
 
 api-restart: api-stop api
+
+# --- Demo data ----------------------------------------------------------------
+seed-demo: venv
+	$(PY) -m scripts.seed_demo
 
 # --- MkDocs (generated Projects nav, build/serve) -----------------------------
 nav: venv

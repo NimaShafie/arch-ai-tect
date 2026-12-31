@@ -19,3 +19,17 @@ wandb
 **/*.tar.gz
 **/*.zip
 **/*.mp4
+# Secrets & local env (never bake into the image)
+.env
+.env.*
+!.env.example
+# Build output & test caches
+site
+.pytest_cache
+.mypy_cache
+*.sqlite
+*.db
+# Generated per-project docs (regenerated at runtime; scaffolding is kept)
+docs/projects/*
+!docs/projects/.keep
+!docs/projects/index.md
