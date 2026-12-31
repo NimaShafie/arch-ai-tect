@@ -1,5 +1,6 @@
 # server/core/templates.py
 """The one Jinja environment, with the branding and public URLs every page needs."""
+from datetime import datetime, timezone
 from pathlib import Path
 
 from fastapi.templating import Jinja2Templates
@@ -14,6 +15,8 @@ templates.env.globals.update(
     BRAND_NAME=config.BRAND_NAME,
     BRAND_AUTHOR=config.BRAND_AUTHOR,
     BRAND_AUTHOR_URL=config.BRAND_AUTHOR_URL,
+    # Dynamic so the copyright year never goes stale.
+    CURRENT_YEAR=datetime.now(timezone.utc).year,
     WORKBENCH_BASE=config.WORKBENCH_BASE,
     DOCS_BASE=config.DOCS_BASE,
     OPENWEBUI_PUBLIC_URL=config.OPENWEBUI_PUBLIC_URL,

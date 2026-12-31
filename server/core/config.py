@@ -95,8 +95,8 @@ PLANTUML_SERVER_BASE = _clean_base(os.getenv("PLANTUML_SERVER_BASE", ""))
 
 # Branding shown in the UI chrome. Fully optional.
 BRAND_NAME = os.getenv("BRAND_NAME", "ArchAiTect Workbench").strip()
-BRAND_AUTHOR = os.getenv("BRAND_AUTHOR", "").strip()
-BRAND_AUTHOR_URL = _clean_base(os.getenv("BRAND_AUTHOR_URL", ""))
+BRAND_AUTHOR = os.getenv("BRAND_AUTHOR", "Nima Shafie").strip()
+BRAND_AUTHOR_URL = _clean_base(os.getenv("BRAND_AUTHOR_URL", "https://github.com/NimaShafie"))
 
 # Comma-separated list of origins allowed to call the API cross-origin (CORS).
 # Default is empty (no cross-origin access) — the most secure default. Set this
