@@ -1,6 +1,6 @@
 <!-- server/templates/ui.html -->
 {% extends "base.html" %}
-{% block title %}Workbench UI · ArchAiTect{% endblock %}
+{% block title %}Workbench UI · {{ BRAND_NAME }}{% endblock %}
 
 {% block content %}
 
@@ -74,7 +74,7 @@
   <section class="card" style="margin-bottom:22px;">
     <div style="display:flex; justify-content:space-between; gap:32px; align-items:stretch; padding:26px 32px;">
       <div style="flex:1.4; min-width:0;">
-        <h1 class="h1" style="margin-bottom:8px;">ArchAiTect Workbench</h1>
+        <h1 class="h1" style="margin-bottom:8px;">{{ BRAND_NAME }}</h1>
         <p class="muted" style="max-width:520px; line-height:1.5;">
           Design systems once. Generate living architecture docs, diagrams, and specs —
           and keep everything in sync with your code.

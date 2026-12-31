@@ -76,7 +76,7 @@ def _build_pipeline_files(slug: str, folder: str) -> dict[str, str]:
     files: dict[str, str] = {}
     footer = (
         "\n\n---\n\n"
-        f"_Source: generated from [ArchAiTect Workbench]({WORKBENCH_BASE}/projects/{slug}/)_\n"
+        f"_Source: generated from [{config.BRAND_NAME}]({WORKBENCH_BASE}/projects/{slug}/)_\n"
     )
 
     # --- Project index and package docs ---

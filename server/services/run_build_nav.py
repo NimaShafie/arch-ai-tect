@@ -698,7 +698,7 @@ def build_pipeline_diagram_markdown(
     out.append("")
     out.append(
         f"_Source: generated from "
-        f"[ArchAiTect Workbench]({source_url})_"
+        f"[{config.BRAND_NAME}]({source_url})_"
     )
     out.append("")
     return "\n".join(out)

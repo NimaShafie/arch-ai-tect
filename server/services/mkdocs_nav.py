@@ -6,6 +6,7 @@ from typing import Any, Dict, List
 import yaml
 from sqlmodel import select
 
+from server.core import config
 from server.db import get_session
 from server.models import Project
 
@@ -80,7 +81,7 @@ def _render_projects_index(projects: List[Project]) -> str:
             f"## [{title}](/projects/{slug}/)\n\n"
             f"**Created:** {created}  \n"
             f"**Slug:** `{slug}`  \n"
-            f"**Summary:** Architecture workspace managed by the ArchAiTect Workbench.\n\n"
+            f"**Summary:** Architecture workspace managed by the {config.BRAND_NAME}.\n\n"
             "| Category     | Links |\n"
             "| ------------ | ----- |\n"
             f"| Package docs | [Spec](/projects/{slug}/package/spec.md) · "
@@ -103,7 +104,7 @@ def _render_projects_index(projects: List[Project]) -> str:
     # Build full page (NO indentation!)
     final_md = (
         "# Projects\n\n"
-        "These architecture projects are managed by the **ArchAiTect Workbench**.\n\n"
+        f"These architecture projects are managed by the **{config.BRAND_NAME}**.\n\n"
         "Use this page as the hub to jump into each project's package docs and diagrams.\n\n"
         "<div id=\"wb-projects\">\n\n"
         f"{jump_list}\n\n"
