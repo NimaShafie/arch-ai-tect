@@ -44,13 +44,15 @@
 
   // ---- Icon picker --------------------------------------------------------
 
+  // Generic, instance-independent heuristics: a project keeps the neutral
+  // puzzle-piece unless its slug clearly hints at a common domain.
   function pickIconForSlug(slug) {
     const s = (slug || "").toLowerCase();
-    if (s.includes("disney")) return "🎬";
     if (s.includes("test")) return "🧪";
-    if (s.includes("auth")) return "🔐";
-    if (s.includes("hover") || s.includes("click")) return "🖱️";
-    if (s.includes("dev") || s.includes("kit")) return "🛠️";
+    if (s.includes("auth") || s.includes("security")) return "🔐";
+    if (s.includes("api") || s.includes("service")) return "🔌";
+    if (s.includes("data") || s.includes("db")) return "🗄️";
+    if (s.includes("web") || s.includes("ui") || s.includes("portal")) return "🖥️";
     return "🧩";
   }
 

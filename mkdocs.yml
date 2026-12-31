@@ -27,7 +27,7 @@ plugins:
 - search
 - macros
 - kroki:
-    ServerURL: http://kroki:8000
+    ServerURL: !ENV [KROKI_SERVER_URL, "http://kroki:8000"]
 - exclude:
     glob:
     - package/**

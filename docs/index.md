@@ -12,7 +12,7 @@ and consume them here in a clean, versioned documentation hub — backed by GitH
 </p>
 
 <div class="hero-cta-row">
-  <a class="md-button hero-primary" href="https://workbench.shafie.org/" target="_blank" rel="noopener">
+  <a class="md-button hero-primary" href="{{ config.extra.endpoints.workbench }}" target="_blank" rel="noopener">
     Open Workbench
   </a>
   <a class="md-button hero-secondary" href="./projects/">
@@ -29,18 +29,18 @@ and consume them here in a clean, versioned documentation hub — backed by GitH
 <div class="stats-grid">
 
 <div class="stat-card">
-  <div class="stat-value" id="wb-stat-project-count">4</div>
+  <div class="stat-value" id="wb-stat-project-count">—</div>
   <div class="stat-label">Active projects</div>
 </div>
 
 <div class="stat-card">
-  <div class="stat-value">24+</div>
-  <div class="stat-label">Generated diagrams</div>
+  <div class="stat-value">6</div>
+  <div class="stat-label">Diagram types</div>
 </div>
 
 <div class="stat-card">
-  <div class="stat-value">16</div>
-  <div class="stat-label">Core architecture docs</div>
+  <div class="stat-value">4</div>
+  <div class="stat-label">Architecture docs per project</div>
 </div>
 
 <div class="stat-card">
@@ -55,7 +55,7 @@ and consume them here in a clean, versioned documentation hub — backed by GitH
 ## Start here
 
 ### 1. Create or open a project in the Workbench
-Go to [https://workbench.shafie.org/](https://workbench.shafie.org/){ target="_blank" rel="noopener" } and create a project (or open an existing one).
+Go to [the Workbench]({{ config.extra.endpoints.workbench }}){ target="_blank" rel="noopener" } and create a project (or open an existing one).
 Use AI-assisted briefs to describe the product, constraints, and quality attributes.
 
 ### 2. Generate architecture docs & diagrams
@@ -154,11 +154,11 @@ A quick snapshot of what’s currently flowing through the Workbench.
 
 These components make up the self-hosted stack:
 
-- **Workbench UI:** <https://workbench.shafie.org/>  
+- **Workbench UI:** {{ config.extra.endpoints.workbench }}  
 - **Open WebUI (chat frontend):** {{ config.extra.endpoints.openwebui }}  
 - **Kroki (diagram as a service):** {{ config.extra.endpoints.kroki }}  
 - **PlantUML server:** {{ config.extra.endpoints.plantuml }}  
-- **MkDocs (this site):** <https://docs.shafie.org/>
+- **MkDocs (this site):** {{ config.extra.endpoints.docs }}
 
 ---
 
