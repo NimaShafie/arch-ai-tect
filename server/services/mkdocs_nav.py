@@ -65,10 +65,40 @@ def _render_projects_index(projects: List[Project]) -> str:
         )
 
     # Jump list — replaced at runtime by projects.js with rendered <a> elements.
+    # Links are RELATIVE to this page (docs/projects/index.md) so they resolve
+    # correctly whether the site is served at an origin root (DOCS_BASE) or under
+    # a sub-path such as the app's own /docs-site mount.
     jump_list = "\n".join(
-        f"- [{p.name}](/projects/{p.slug}/)"
+        f"- [{p.name}]({p.slug}/)"
         for p in projects
     )
+
+    # (label, path-relative-to-project) for the per-project link table. Only
+    # entries whose source file actually exists are linked, so a project that
+    # hasn't generated diagrams yet (e.g. the seed demo) doesn't render dead
+    # links. Paths are relative to this page — see the jump_list note.
+    package_entries = [
+        ("Spec", "package/spec.md"),
+        ("SRS", "package/srs.md"),
+        ("Ref Arch", "package/reference-arch.md"),
+        ("Impl Guide", "package/implementation-guide.md"),
+    ]
+    diagram_entries = [
+        ("C4 Context", "diagrams/c4_context.md"),
+        ("C4 Container", "diagrams/c4_container.md"),
+        ("C4 Component", "diagrams/c4_component.md"),
+        ("Logical", "diagrams/logical.md"),
+        ("Deployment", "diagrams/deployment.md"),
+        ("Sequence", "diagrams/sequence.md"),
+    ]
+
+    def _links_for(slug: str, entries: List[tuple]) -> str:
+        parts = [
+            f"[{label}]({slug}/{rel})"
+            for label, rel in entries
+            if (PROJECTS_ROOT / slug / rel).exists()
+        ]
+        return " · ".join(parts)
 
     # Detailed sections for each project
     sections: List[str] = []
@@ -77,23 +107,30 @@ def _render_projects_index(projects: List[Project]) -> str:
         slug = p.slug
         created = p.created_at.date().isoformat() if p.created_at else "—"
 
+        rows: List[str] = []
+        pkg_links = _links_for(slug, package_entries)
+        if pkg_links:
+            rows.append(f"| Package docs | {pkg_links} |")
+        diag_links = _links_for(slug, diagram_entries)
+        if diag_links:
+            rows.append(f"| Diagrams     | {diag_links} |")
+
+        if rows:
+            links_block = (
+                "| Category     | Links |\n"
+                "| ------------ | ----- |\n" + "\n".join(rows) + "\n"
+            )
+        else:
+            links_block = "_No generated docs or diagrams yet._\n"
+
+        # Relative links (see jump_list note) — resolved against this page's
+        # own directory, so they survive a sub-path mount like /docs-site.
         section_md = (
-            f"## [{title}](/projects/{slug}/)\n\n"
+            f"## [{title}]({slug}/)\n\n"
             f"**Created:** {created}  \n"
             f"**Slug:** `{slug}`  \n"
             f"**Summary:** Architecture workspace managed by the {config.BRAND_NAME}.\n\n"
-            "| Category     | Links |\n"
-            "| ------------ | ----- |\n"
-            f"| Package docs | [Spec](/projects/{slug}/package/spec.md) · "
-            f"[SRS](/projects/{slug}/package/srs.md) · "
-            f"[Ref Arch](/projects/{slug}/package/reference-arch.md) · "
-            f"[Impl Guide](/projects/{slug}/package/implementation-guide.md) |\n"
-            f"| Diagrams     | [C4 Context](/projects/{slug}/diagrams/c4_context.md) · "
-            f"[C4 Container](/projects/{slug}/diagrams/c4_container.md) · "
-            f"[C4 Component](/projects/{slug}/diagrams/c4_component.md) · "
-            f"[Logical](/projects/{slug}/diagrams/logical.md) · "
-            f"[Deployment](/projects/{slug}/diagrams/deployment.md) · "
-            f"[Sequence](/projects/{slug}/diagrams/sequence.md) |\n"
+            f"{links_block}"
         )
 
         sections.append(section_md)

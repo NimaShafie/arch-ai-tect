@@ -76,7 +76,10 @@
 
       const a = document.createElement("a");
       a.className = "wb-chip";
-      a.href = "/projects/" + encodeURIComponent(p.slug) + "/";
+      // Relative to the /projects/ index page this runs on, so the link works
+      // whether the docs are served at an origin root or under a sub-path
+      // (e.g. the Workbench's own /docs-site mount).
+      a.href = encodeURIComponent(p.slug) + "/";
       a.innerHTML =
         '<span class="wb-chip-icon">' + pickIconForSlug(p.slug) + "</span>" +
         '<span class="wb-chip-label">' + name + "</span>";

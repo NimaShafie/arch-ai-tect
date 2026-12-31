@@ -61,10 +61,17 @@ AI key required (add one later to enable AI drafting; see below).
 
 ```bash
 cp .env.example .env             # optional — sensible localhost defaults otherwise
-pip install -r server/requirements.txt
+pip install -r requirements.txt  # API + docs toolchain (MkDocs + plugins)
 make seed-demo                   # optional — create the sample project
+python scripts/build_docs.py     # optional — build the docs site ("View docs site")
 uvicorn server.app:app --reload  # http://localhost:8000
 ```
+
+The Workbench serves the built docs itself at `/docs-site`, so a single process
+is enough locally — no separate MkDocs server needed. Skip the build step and
+the docs links simply show a "not built yet" hint instead of looping. Re-run
+`python scripts/build_docs.py` after creating projects to refresh the site, or
+set `DOCS_BASE` to point at an externally hosted docs site instead.
 
 **Full stack (Workbench + Ollama + OpenWebUI + docs + diagram servers):**
 

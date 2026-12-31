@@ -61,8 +61,10 @@ venv:
 	@if [ ! -d $(VENV) ]; then $(PY) -m venv $(VENV); fi
 
 bootstrap: venv
-	$(PIP) install -r server/requirements.txt
-	$(PIP) install mkdocs mkdocs-material mkdocs-macros-plugin mkdocs-exclude pymdown-extensions
+	# Install the FULL pinned stack (API + every MkDocs plugin mkdocs.yml needs,
+	# including kroki). requirements.txt pulls in both server/ and docs/ reqs, so
+	# a fresh clone can `make docs` without hitting a missing-plugin error.
+	$(PIP) install -r requirements.txt
 
 # --- API server ---------------------------------------------------------------
 api: venv
