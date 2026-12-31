@@ -75,7 +75,7 @@ services:
       - openwebui_data:/app/backend/data
       - openwebui_cache:/root/.cache
     healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/api/config >/dev/null 2>&1 || exit 1"]
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8080/api/config >/dev/null 2>&1 || exit 1"]
       interval: 10s
       timeout: 5s
       retries: 20
