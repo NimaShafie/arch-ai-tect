@@ -1,0 +1,27 @@
+{
+  "name": "ArchAItect Workbench",
+  "image": "mcr.microsoft.com/devcontainers/python:3.13",
+  "features": {
+    "ghcr.io/devcontainers/features/docker-in-docker:2": {}
+  },
+  "postCreateCommand": "pip install -r server/requirements.txt pytest && python -m scripts.seed_demo",
+  "forwardPorts": [8000],
+  "portsAttributes": {
+    "8000": {
+      "label": "Workbench",
+      "onAutoForward": "openPreview"
+    }
+  },
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "ms-python.python",
+        "ms-python.vscode-pylance"
+      ]
+    }
+  },
+  "remoteEnv": {
+    "PYTHONPATH": "${containerWorkspaceFolder}",
+    "AW_SEED_DEMO": "1"
+  }
+}
