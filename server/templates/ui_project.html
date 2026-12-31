@@ -54,6 +54,11 @@
       border-color: #dc2626;
       color: #fca5a5;
     }
+    .status-block.info {
+      background: #0c1a33;
+      border-color: #475569;
+      color: #cbd5e1;
+    }
   </style>
   <!-- Header -->
   <div style="margin-bottom:20px;">
@@ -372,6 +377,32 @@ function setStatus(el, text, state) {
 // track whether we've successfully saved at least once
 let hasSavedBrief = false;
 
+// A minimal, valid brief so manual authoring (no AI) starts from structure,
+// not a blank box. Mirrors what "Interpret with AI" would produce.
+const STARTER_BRIEF = {
+  project_name: "{{ project.name }}",
+  summary: "One or two sentences describing the system and its purpose.",
+  domain: "e.g. E-commerce, Video Streaming, Healthcare",
+  actors: [
+    { name: "User", type: "person", description: "Primary end user" }
+  ],
+  primary_flows: [
+    { name: "Core flow", description: "What happens", steps: ["Step 1", "Step 2"] }
+  ],
+  functional_requirements: [
+    { id: "FR-001", title: "Requirement title", description: "Specific, testable requirement" }
+  ],
+  non_functional_requirements: {
+    performance: ["e.g. API latency < 200ms"],
+    security: ["e.g. OAuth2 authentication"]
+  },
+  technical_preferences: {
+    frontend: ["e.g. React"],
+    backend: ["e.g. Python/FastAPI"],
+    data_storage: ["e.g. PostgreSQL"]
+  }
+};
+
 // Load existing brief.json into the editor on page load
 (async () => {
   try {
@@ -385,6 +416,36 @@ let hasSavedBrief = false;
     }
   } catch (err) {
     console.error("Failed to load brief:", err);
+  }
+})();
+
+// Adapt the UI to whether an LLM backend is configured. With no AI, the tool
+// still works end-to-end: author the brief by hand and generate from it.
+(async () => {
+  const btn = document.querySelector("#interpretBtn");
+  const status = document.querySelector("#interpretStatus");
+  const editor = document.querySelector("#briefJson");
+  let aiAvailable = true;
+  try {
+    const r = await fetch("/api/capabilities");
+    if (r.ok) aiAvailable = !!(await r.json()).features?.ai_generation;
+  } catch (err) {
+    console.error("Failed to load capabilities:", err);
+  }
+  if (!aiAvailable) {
+    btn.disabled = true;
+    btn.textContent = "AI drafting not configured";
+    btn.classList.remove("primary");
+    setStatus(
+      status,
+      "ℹ No LLM backend is configured. Author the brief JSON below (a starter " +
+      "template is loaded) and click Save Brief — generation works the same. " +
+      "To enable AI drafting, set LLM_API_BASE (see .env.example).",
+      "info"
+    );
+    if (!hasSavedBrief && !editor.value.trim()) {
+      editor.value = JSON.stringify(STARTER_BRIEF, null, 2);
+    }
   }
 })();
 
