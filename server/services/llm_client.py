@@ -3,7 +3,7 @@ import json
 from pathlib import Path
 import httpx
 
-from server.core.config import OPENWEBUI_API_URL
+from server.core import config
 
 
 class RequirementsLLMError(Exception):
@@ -13,16 +13,16 @@ class RequirementsLLMError(Exception):
 
 class RequirementsLLM:
     """
-    Client wrapper for calling OpenWebUI's chat completions endpoint.
-    This is now the standardized backend LLM interface for the Workbench.
+    Client wrapper for any OpenAI-compatible chat-completions endpoint.
+    This is the standardized backend LLM interface for the Workbench.
     """
 
     def __init__(self, api_url: str | None = None):
-        self.api_url = api_url or OPENWEBUI_API_URL
+        self.api_url = api_url or config.LLM_API_BASE
         if not self.api_url:
             raise RequirementsLLMError(
-                "OPENWEBUI_API_URL is not configured. "
-                "Please set it in your environment."
+                "LLM_API_BASE is not configured. Point it at any OpenAI-compatible "
+                "endpoint (OpenWebUI, Ollama, OpenAI, ...) to enable AI drafting."
             )
 
         # Ensure prompt template exists
@@ -46,7 +46,7 @@ class RequirementsLLM:
         )
 
         payload = {
-            "model": "qwen2.5",
+            "model": config.LLM_MODEL,
             "stream": False,
             "messages": [
                 {"role": "system", "content": system_prompt},
@@ -54,15 +54,20 @@ class RequirementsLLM:
             ],
         }
 
+        headers = {}
+        if config.LLM_API_KEY:
+            headers["Authorization"] = f"Bearer {config.LLM_API_KEY}"
+
         async with httpx.AsyncClient(timeout=90) as client:
             r = await client.post(
-                f"{self.api_url}/api/chat/completions",
+                f"{self.api_url}{config.LLM_CHAT_PATH}",
                 json=payload,
+                headers=headers,
             )
 
         if r.status_code != 200:
             raise RequirementsLLMError(
-                f"OpenWebUI error {r.status_code}: {r.text}"
+                f"LLM backend error {r.status_code}: {r.text}"
             )
 
         try:

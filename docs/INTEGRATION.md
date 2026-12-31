@@ -33,8 +33,8 @@ uvicorn server.app:app --host 0.0.0.0 --port 8000
 ```
 
 That gives you the full project/brief/diagram workflow. Add
-`OPENWEBUI_API_URL` to enable AI-assisted drafting and `PLANTUML_SERVER_BASE`
-to get rendered diagram images.
+`LLM_API_BASE` (any OpenAI-compatible endpoint) to enable AI-assisted drafting
+and `PLANTUML_SERVER_BASE` to get rendered diagram images.
 
 ## 3. Configuration (all via environment)
 
@@ -76,8 +76,8 @@ matter for a real deployment:
       `api.bitbucket.org`, or your self-hosted `GIT_HOST`). Allow-list as needed.
 - [ ] **Health/readiness** — `GET /api/health` is a liveness probe;
       `GET /api/capabilities` reports which integrations are configured.
-- [ ] **LLM data residency** — point `OPENWEBUI_API_URL` at an in-house model
-      host so no prompt data leaves your network.
+- [ ] **LLM data residency** — point `LLM_API_BASE` at an in-house model host
+      so no prompt data leaves your network.
 - [ ] **Container base** — images build from a patched `python:3.13-slim`;
       rebuild on your schedule. CI runs `pip-audit` on every change.
 
@@ -95,7 +95,7 @@ matter for a real deployment:
 
 | Integration point | How to retarget |
 | --- | --- |
-| LLM backend | `OPENWEBUI_API_URL`, `DEFAULT_LLM_MODEL` |
+| LLM backend | any OpenAI-compatible API via `LLM_API_BASE`, `LLM_MODEL`, `LLM_API_KEY`, `LLM_CHAT_PATH` |
 | VCS export | GitHub / GitLab / Bitbucket via `GIT_PROVIDER` + `GIT_HOST`, or per-project in the UI |
 | Diagram rendering | `PLANTUML_SERVER_BASE`, `PIPELINE_PLANTUML_BASE`, `KROKI_URL` |
 | Docs publishing | MkDocs config reads the same env vars via `!ENV` |

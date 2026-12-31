@@ -35,7 +35,7 @@ def capabilities():
         "app_env": config.APP_ENV,
         "features": {
             # AI drafting needs an LLM backend URL.
-            "ai_generation": bool(config.OPENWEBUI_API_URL),
+            "ai_generation": bool(config.LLM_API_BASE),
             # Diagram image links need a public PlantUML server.
             "diagram_images": bool(config.PLANTUML_SERVER_BASE),
             # Export pipeline is always available (repo+token supplied per push).

@@ -51,7 +51,7 @@ setting environment variables (full list in [`.env.example`](.env.example)):
 | `AW_SECRET` | signs sessions + encrypts stored tokens at rest |
 | `WORKBENCH_BASE` / `DOCS_BASE` | public URLs (blank = relative/same-origin) |
 | `CORS_ORIGINS` | origins allowed to call the API cross-origin |
-| `OPENWEBUI_API_URL` | your LLM backend (OpenWebUI/Ollama) |
+| `LLM_API_BASE` / `LLM_MODEL` / `LLM_API_KEY` | any OpenAI-compatible LLM (OpenWebUI, Ollama, OpenAI, OpenRouter, …) |
 | `PLANTUML_SERVER_BASE` | diagram rendering server |
 | `DATABASE_URL` | defaults to local SQLite; point at Postgres etc. |
 | `BRAND_NAME` / `BRAND_AUTHOR` | white-label the UI |

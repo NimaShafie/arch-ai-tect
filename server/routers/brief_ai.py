@@ -1,20 +1,15 @@
 # server/routers/brief_ai.py
 
 import json
-import os
 from typing import Any, Dict, List, Optional
 
 import httpx
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
 
+from server.core import config
 from server.core.session import current_user
 from server.core.projects import get_project_or_404
-
-# Environment configuration
-AI_API_BASE = os.getenv("AI_API_BASE", "").rstrip("/")
-AI_MODEL = os.getenv("AI_MODEL", "").strip()
-AI_API_KEY = os.getenv("AI_API_KEY", "").strip()  # OpenWebUI API key (sk-...)
 
 router = APIRouter(tags=["ai-brief"])
 
@@ -95,50 +90,41 @@ Return ONLY valid JSON."""
     ]
 
 
-async def _call_openwebui(prompt: str) -> Dict[str, Any]:
+async def _call_llm(prompt: str) -> Dict[str, Any]:
     """
-    Call OpenWebUI's /api/chat/completions endpoint and return the parsed JSON body.
-
-    Auth mode: OpenWebUI API key
-      - URL:   http://127.0.0.1:3000/api/chat/completions
-      - Auth:  Authorization: Bearer sk-...
-    
-    Timeout increased to 90 seconds to handle longer generation times.
+    Call the configured OpenAI-compatible chat-completions endpoint and return
+    the parsed JSON body. Works with OpenWebUI, Ollama, OpenAI, OpenRouter, etc.
+    — point LLM_API_BASE/LLM_MODEL (and LLM_CHAT_PATH if needed) at your backend.
     """
-    if not AI_API_BASE:
+    if not config.LLM_API_BASE:
         raise HTTPException(
             status_code=503,
-            detail="AI backend is not configured (AI_API_BASE is missing).",
-        )
-    if not AI_MODEL:
-        raise HTTPException(
-            status_code=503,
-            detail="AI backend model is not configured (AI_MODEL is missing).",
+            detail=(
+                "AI drafting is not configured. Set LLM_API_BASE (and LLM_MODEL) "
+                "to any OpenAI-compatible endpoint, or author the brief manually."
+            ),
         )
 
-    # IMPORTANT: use /api/chat/completions (supports Bearer sk- API keys)
-    url = f"{AI_API_BASE}/api/chat/completions"
+    url = f"{config.LLM_API_BASE}{config.LLM_CHAT_PATH}"
 
     headers = {"Content-Type": "application/json"}
-    if AI_API_KEY:
-        headers["Authorization"] = f"Bearer {AI_API_KEY}"
+    if config.LLM_API_KEY:
+        headers["Authorization"] = f"Bearer {config.LLM_API_KEY}"
 
     payload = {
-        "model": AI_MODEL,
+        "model": config.LLM_MODEL,
         "messages": _build_messages(prompt),
         "stream": False,
-        # Add temperature for more focused output
         "temperature": 0.7,
     }
 
     try:
-        # Increased timeout to 90 seconds for complex prompts
         async with httpx.AsyncClient(timeout=90.0) as client:
             resp = await client.post(url, headers=headers, json=payload)
     except httpx.RequestError as exc:
         raise HTTPException(
             status_code=502,
-            detail=f"Error talking to AI backend at {AI_API_BASE}: {exc}",
+            detail=f"Error talking to AI backend at {config.LLM_API_BASE}: {exc}",
         ) from exc
 
     # Non-200 from OpenWebUI
@@ -239,6 +225,6 @@ async def interpret_brief(slug: str, body: BriefInterpretIn, request: Request) -
     Target completion time: ~20-30 seconds with qwen2.5:3b
     """
     get_project_or_404(slug, current_user(request), request=request)
-    data = await _call_openwebui(body.prompt)
+    data = await _call_llm(body.prompt)
     brief = _extract_brief_from_response(data)
     return BriefOut(brief=brief)

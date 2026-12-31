@@ -38,6 +38,16 @@ def _clean_base(value: str) -> str:
     return (value or "").strip().rstrip("/")
 
 
+def _first_env(*names: str, default: str = "") -> str:
+    """First non-empty value among `names`, letting canonical vars supersede
+    legacy aliases without breaking existing deployments."""
+    for name in names:
+        value = os.getenv(name)
+        if value and value.strip():
+            return value.strip()
+    return default
+
+
 # ---------------------------------------------------------------------------
 # Public URLs & branding (portability layer)
 #
@@ -55,12 +65,29 @@ DOCS_BASE = _clean_base(os.getenv("DOCS_BASE", ""))
 # and by the docs site to call the API). Empty => same origin / relative.
 WORKBENCH_BASE = _clean_base(os.getenv("WORKBENCH_BASE", ""))
 
-# OpenWebUI backend API URL (server-to-server LLM calls).
-OPENWEBUI_API_URL = _clean_base(os.getenv("OPENWEBUI_API_URL", ""))
+# ---------------------------------------------------------------------------
+# LLM backend (OpenAI-compatible chat-completions API)
+#
+# The Workbench talks to ANY OpenAI-compatible endpoint — OpenWebUI, Ollama,
+# OpenAI, OpenRouter, vLLM, LM Studio, etc. One canonical variable set drives
+# every AI feature so there is a single place to point it. Legacy names
+# (AI_* / OPENWEBUI_API_URL / DEFAULT_LLM_MODEL) are still honoured so existing
+# deployments keep working untouched.
+# ---------------------------------------------------------------------------
+LLM_API_BASE = _clean_base(_first_env("LLM_API_BASE", "AI_API_BASE", "OPENWEBUI_API_URL"))
+LLM_API_KEY = _first_env("LLM_API_KEY", "AI_API_KEY", "OPENAI_API_KEY")
+LLM_MODEL = _first_env("LLM_MODEL", "AI_MODEL", "DEFAULT_LLM_MODEL", default="qwen2.5")
+# Path appended to LLM_API_BASE for chat completions. OpenWebUI & Ollama use
+# "/api/chat/completions"; OpenAI / OpenRouter / vLLM use "/v1/chat/completions".
+LLM_CHAT_PATH = "/" + _first_env("LLM_CHAT_PATH", default="/api/chat/completions").lstrip("/")
 
-# OpenWebUI public URL (shown as a nav link in the UI). Falls back to the API
-# URL if a separate public URL is not provided.
-OPENWEBUI_PUBLIC_URL = _clean_base(os.getenv("OPENWEBUI_PUBLIC_URL", "")) or OPENWEBUI_API_URL
+# Back-compat aliases still referenced by older code and templates.
+OPENWEBUI_API_URL = LLM_API_BASE
+DEFAULT_LLM_MODEL = LLM_MODEL
+
+# Public chat-UI URL shown as a nav link (display only). Falls back to the API
+# base when the backend is itself browsable (e.g. OpenWebUI).
+OPENWEBUI_PUBLIC_URL = _clean_base(os.getenv("OPENWEBUI_PUBLIC_URL", "")) or LLM_API_BASE
 
 # Public PlantUML server used to render diagram links in the docs.
 # Empty => diagram image links are omitted rather than pointing at a dead host.
@@ -83,9 +110,6 @@ CORS_ORIGINS = _parse_origins(os.getenv("CORS_ORIGINS", ""))
 
 # Database URL
 DATABASE_URL = os.getenv("DATABASE_URL", "sqlite:///./workbench.db")
-
-# LLM model (optional override)
-DEFAULT_LLM_MODEL = os.getenv("DEFAULT_LLM_MODEL", "qwen2.5")
 
 
 # ---------------------------------------------------------------------------
