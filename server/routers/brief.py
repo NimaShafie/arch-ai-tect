@@ -110,7 +110,7 @@ def _create_package_scaffolds(slug: str, brief_data: Dict[str, Any]) -> None:
     actors_section = ""
     if actors:
         actors_section = "\n".join(
-            f"* {actor.get('name', 'Unknown')} ({actor.get('role', 'role not specified')}) — "
+            f"* {actor.get('name', 'Unknown')} ({actor.get('role') or actor.get('type') or 'role not specified'}) — "
             f"{actor.get('description', 'No description provided.')}"
             for actor in actors
         )

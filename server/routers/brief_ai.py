@@ -90,6 +90,60 @@ Return ONLY valid JSON."""
     ]
 
 
+def _list(items: Dict[str, Any], most: int) -> Dict[str, Any]:
+    return {"type": "array", "items": items, "maxItems": most}
+
+
+def _obj(**props: Any) -> Dict[str, Any]:
+    return {
+        "type": "object",
+        "properties": props,
+        "required": list(props),
+        "additionalProperties": False,
+    }
+
+
+_TEXT = {"type": "string"}
+
+# Same shape as the prompt. Small local models sometimes write invalid JSON
+# when left free; the caps also keep them well inside the request timeout.
+_BRIEF_SCHEMA = _obj(
+    project_name=_TEXT,
+    summary=_TEXT,
+    domain=_TEXT,
+    actors=_list(
+        _obj(
+            name=_TEXT,
+            type={"type": "string", "enum": ["person", "system", "external_service"]},
+            description=_TEXT,
+        ),
+        5,
+    ),
+    primary_flows=_list(_obj(name=_TEXT, description=_TEXT, steps=_list(_TEXT, 5)), 3),
+    user_journeys=_list(
+        _obj(id=_TEXT, name=_TEXT, description=_TEXT, steps=_list(_TEXT, 3)), 2
+    ),
+    functional_requirements=_list(_obj(id=_TEXT, title=_TEXT, description=_TEXT), 5),
+    non_functional_requirements=_obj(
+        performance=_list(_TEXT, 2),
+        security=_list(_TEXT, 2),
+        scalability=_list(_TEXT, 2),
+        availability=_list(_TEXT, 2),
+        observability=_list(_TEXT, 2),
+    ),
+    technical_preferences=_obj(
+        frontend=_list(_TEXT, 2),
+        backend=_list(_TEXT, 2),
+        data_storage=_list(_TEXT, 2),
+        infrastructure=_list(_TEXT, 2),
+    ),
+    constraints=_list(_obj(type=_TEXT, description=_TEXT), 2),
+    integration_points=_list(
+        _obj(name=_TEXT, type=_TEXT, description=_TEXT, protocol=_TEXT), 3
+    ),
+)
+
+
 async def _call_llm(prompt: str) -> Dict[str, Any]:
     """
     Call the configured OpenAI-compatible chat-completions endpoint and return
@@ -115,12 +169,20 @@ async def _call_llm(prompt: str) -> Dict[str, Any]:
         "model": config.LLM_MODEL,
         "messages": _build_messages(prompt),
         "stream": False,
-        "temperature": 0.7,
+        "temperature": 0.3,
+        "response_format": {
+            "type": "json_schema",
+            "json_schema": {"name": "brief", "schema": _BRIEF_SCHEMA},
+        },
     }
 
     try:
         async with httpx.AsyncClient(timeout=90.0) as client:
             resp = await client.post(url, headers=headers, json=payload)
+            # Not every backend supports json_schema. Those get the prompt alone.
+            if resp.status_code in (400, 422):
+                del payload["response_format"]
+                resp = await client.post(url, headers=headers, json=payload)
     except httpx.RequestError as exc:
         raise HTTPException(
             status_code=502,
@@ -178,6 +240,11 @@ def _extract_brief_from_response(data: Dict[str, Any]) -> Dict[str, Any]:
                 "Please inspect raw_response and edit into a structured brief."
             ),
         }
+
+    # Some models wrap the JSON in code fences or a sentence; keep the object.
+    start, end = content.find("{"), content.rfind("}")
+    if 0 <= start < end:
+        content = content[start : end + 1]
 
     # Try to parse the content as JSON
     try:
